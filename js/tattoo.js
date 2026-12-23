@@ -1,144 +1,165 @@
-// La séance de tatouage : peau 3D, aiguille, encre et notation.
+// La séance de tatouage : vraie partie du corps, préparation, aiguille, encre, notation.
 // Unité de travail : 1000 unités = largeur du calque de peau (1 unité de scène 3D).
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from '../vendor/RoundedBoxGeometry.js';
-import { geometry, tracePts } from './designs.js';
-import { S, tier } from './state.js';
+import { geometry, tracePts, STYLES, SHADE } from './designs.js';
+import { S, tier, CHAIRS } from './state.js';
 import { machine, sfx } from './audio.js';
-import { mat } from './mats.js';
+import { limbGeometry, partMat } from './people.js';
+import { skinNormal, fabricNormal, noise } from './textures.js';
+import { M, flat, box, cyl, torus, group, bake, memoMat } from './kit.js';
+import * as I from './items.js';
 
-const RES = 1536, K = RES / 1000, FOV = 34, BLACK = '#17151f';
-const LINE = { r: 3.7, lo: 60, hi: 430, step: 1.5 }, FILL = { r: 15, lo: 110, hi: 950, step: 5 };
+const RES = 1536, K = RES / 1000, FOV = 34, BLACK = '#17151f', HAND = 5;
+const TOOLS = { line: { r: 3.7, lo: 60, hi: 430, step: 1.5, cap: 4200 }, fill: { r: 15, lo: 110, hi: 950, step: 5, cap: 9000 }, shade: { r: 19, lo: 150, hi: 1100, step: 6, cap: 11000 } };
 const REACH = 11;                // distance max. entre l'aiguille et le tracé pour qu'il soit encré
+const CELL = 30;                 // maille de la grille de recherche
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const layer = () => { const c = document.createElement('canvas'); c.width = c.height = RES; const x = c.getContext('2d'); x.scale(K, K); return x; };
 
 let L;                           // calques, créés une seule fois
 export const tScene = new THREE.Scene();
-export const tCam = new THREE.PerspectiveCamera(FOV, 1, 0.05, 30);
-let limb, pivot, rig, tipShadow, texture, skinMat;
+export const tCam = new THREE.PerspectiveCamera(FOV, 1, 0.05, 40);
+let limb, pick, pivot, rig, tilt, ring, texture, skinMat, table, rag, built = '';
 
 function initScene() {
-  L = { out: layer(), stencil: layer(), red: layer(), color: layer(), line: layer(), puddle: layer() };
-  tScene.background = new THREE.Color('#2b5a5b');
-  tScene.add(new THREE.HemisphereLight('#fff4e2', '#7a5a50', 1.1));
-  const k = new THREE.DirectionalLight('#fff1d8', 2.4); k.position.set(-2.2, 4, 1); k.castShadow = true; k.shadow.mapSize.set(1024, 1024); k.shadow.radius = 6; k.shadow.bias = -0.0005; k.shadow.normalBias = 0.02;
-  Object.assign(k.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2, near: 1, far: 8 }); tScene.add(k);
+  L = { out: layer(), base: layer(), stencil: layer(), red: layer(), shade: layer(), color: layer(), line: layer(), puddle: layer() };
+  tScene.background = new THREE.Color('#1c2a2d'); tScene.add(new THREE.HemisphereLight('#fff1dd', '#6a4a40', 0.55));
+  const k = new THREE.SpotLight('#ffe9c9', 54, 14, 0.5, 0.7, 1.7); k.position.set(-2.6, 4.6, -1.2); k.castShadow = true; k.shadow.mapSize.set(2048, 2048); k.shadow.radius = 5; k.shadow.bias = -0.0006; k.shadow.normalBias = 0.012; k.shadow.camera.near = 1; tScene.add(k, k.target);
+  const f = new THREE.DirectionalLight('#9fd0dc', 0.5); f.position.set(3, 2, 2.5); tScene.add(f);
   texture = new THREE.CanvasTexture(L.out.canvas); texture.colorSpace = THREE.SRGBColorSpace; texture.generateMipmaps = false; texture.minFilter = THREE.LinearFilter; texture.anisotropy = 4;
-  skinMat = new THREE.MeshStandardMaterial({ map: texture, roughness: 0.55, side: THREE.DoubleSide });
-  pivot = new THREE.Group(); tScene.add(pivot);
-  // plan de travail
-  const cloth = new THREE.Mesh(new THREE.PlaneGeometry(9, 7), mat('#23464a', { roughness: 1 })); cloth.rotation.x = -Math.PI / 2; cloth.position.y = -0.95; cloth.receiveShadow = true; tScene.add(cloth);
-  // machine + main gantée
-  rig = new THREE.Group(); tScene.add(rig);
-  const tilt = new THREE.Group(); tilt.rotation.set(0.42, 0, -0.62); rig.add(tilt);
-  const add = (g, m, x, y, z, p = tilt) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; };
-  const steel = mat('#d5dae2', { metalness: 0.75, roughness: 0.25 }), dark = mat('#23212b', { roughness: 0.4 }), red = mat('#c8433c', { roughness: 0.35 }), glove = mat('#34313f', { roughness: 0.42 });
-  add(new THREE.CylinderGeometry(0.0035, 0.0008, 0.05, 8), steel, 0, 0.025, 0); add(new THREE.CylinderGeometry(0.02, 0.006, 0.07, 16), steel, 0, 0.08, 0);
-  add(new THREE.CylinderGeometry(0.03, 0.024, 0.2, 20), dark, 0, 0.21, 0); for (let i = 0; i < 5; i++) add(new THREE.TorusGeometry(0.029, 0.004, 6, 20), red, 0, 0.15 + i * 0.028, 0).rotation.x = Math.PI / 2;
-  add(new THREE.CylinderGeometry(0.034, 0.034, 0.16, 20), red, 0, 0.39, 0); add(new RoundedBoxGeometry(0.09, 0.11, 0.07, 3, 0.015), steel, 0, 0.51, 0);
-  const wire = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0.56, 0], [0.05, 0.75, 0], [0.3, 0.9, 0.1], [0.8, 0.8, 0.5]].map(p => new THREE.Vector3(...p))), 30, 0.008, 8); add(wire, dark, 0, 0, 0);
-  const finger = (pts, r) => add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), 18, r, 10), glove, 0, 0, 0);
-  const tipBall = (x, y, z, r) => add(new THREE.SphereGeometry(r, 14, 10), glove, x, y, z);
-  finger([[0.01, 0.16, 0.035], [0.08, 0.27, 0.075], [0.2, 0.28, 0.05]], 0.026); tipBall(0.01, 0.16, 0.035, 0.026);
-  finger([[-0.012, 0.18, -0.036], [0.06, 0.29, -0.07], [0.19, 0.28, -0.04]], 0.026); tipBall(-0.012, 0.18, -0.036, 0.026);
-  finger([[0.036, 0.13, -0.01], [0.12, 0.2, -0.05], [0.22, 0.22, -0.07]], 0.026); tipBall(0.036, 0.13, -0.01, 0.026);
-  const palm = add(new THREE.SphereGeometry(0.1, 20, 14), glove, 0.26, 0.24, 0); palm.scale.set(1.15, 0.72, 1.05);
-  const arm = add(new THREE.CapsuleGeometry(0.075, 0.9, 6, 16), glove, 0.7, 0.2, 0.18); arm.rotation.set(-0.42, 0, Math.PI / 2 + 0.08);
-  tipShadow = new THREE.Mesh(new THREE.RingGeometry(0.008, 0.012, 24), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85, depthTest: false })); tipShadow.rotation.x = -Math.PI / 2; tipShadow.renderOrder = 5; tScene.add(tipShadow);
+  skinMat = new THREE.MeshPhysicalMaterial({ map: texture, roughness: 0.52, normalMap: skinNormal(), normalScale: new THREE.Vector2(0.32, 0.32), sheen: 0.35, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ff9a7a') });
+  pivot = group(tScene); rig = group(tScene); tilt = group(rig); tilt.rotation.set(0.42, 0, -0.62);
+  ring = new THREE.Mesh(new THREE.RingGeometry(0.008, 0.0115, 28), new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0.85, depthTest: false })); ring.rotation.x = -Math.PI / 2; ring.renderOrder = 5; tScene.add(ring);
+  rag = group(tScene); const cloth = new THREE.PlaneGeometry(0.30, 0.24, 24, 20), p = cloth.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); p.setZ(i, 0.012 + 0.012 * Math.sin(x * 32 + y * 18) + 0.010 * Math.sin(y * 41 - x * 13)); } cloth.rotateX(-Math.PI / 2); cloth.computeVertexNormals();
+  const r = new THREE.Mesh(cloth, new THREE.MeshStandardMaterial({ color: '#f4efe4', roughness: 1, normalMap: fabricNormal(), side: THREE.DoubleSide })); r.castShadow = r.receiveShadow = true; rag.add(r);
 }
-
-function limbGeometry(R) {
-  const nx = 60, ny = 70, X = 2.4, A = Math.min(Math.PI * 0.62, 2.4 / R), g = new THREE.PlaneGeometry(1, 1, nx, ny), p = g.attributes.position, uv = g.attributes.uv;
-  for (let j = 0, i = 0; j <= ny; j++) for (let q = 0; q <= nx; q++, i++) {
-    const x = (q / nx - 0.5) * 2 * X, a = (j / ny - 0.5) * 2 * A, r = R * (1 - 0.035 * Math.pow(clamp(Math.abs(x) - 0.5, 0, 2), 1.5) * (x > 0 ? 1.6 : -0.6));
-    p.setXYZ(i, x, Math.cos(a) * r, Math.sin(a) * r); uv.setXY(i, 0.5 + x, 0.5 - a * R);
+/** Main gantée et machine actuelle, puis plan de travail assorti au fauteuil. */
+function dress(R) {
+  const key = `${S.gear.machine}-${S.style.chair}-${R}`; if (key === built) return; built = key;
+  tilt.clear(); const m = I.machine(tilt, S.gear.machine); m.scale.setScalar(HAND); bake(m); const hand = new THREE.Mesh(limbGeometry('gant'), memoMat('gant', () => partMat(['#2d2b36', '#c98f6c'], { roughness: 0.38 }))); hand.castShadow = hand.receiveShadow = true; tilt.add(hand);
+  if (table) { tScene.remove(table); table.traverse(o => { if (o.userData.baked) o.geometry.dispose(); }); }
+  const t = table = group(tScene, 0, -R, 0), y = -Math.min(R, 0.9) * 0.62 + (R > 1 ? -0.25 : 0), leather = M.leather(CHAIRS[S.style.chair].c);
+  for (const x of [-3.2, 0, 3.2]) box(t, 3.17, 0.5, 2.9, leather, x, y - 0.27, 0, 0.12); box(t, 2.3, 0.012, 2.94, flat('#4f8f9a', { roughness: 0.95 }), 0.1, y - 0.012, 0, 0.004); box(t, 22, 0.1, 16, M.wood('#4a3222'), 0, y - 2.2, 0, 0);
+  // plateau : encres, godets, gants, papier
+  const p = group(t, -1.9, y - 0.35, -1.9, 0.12), k = 9; box(p, 3.2, 0.05, 1.5, M.steel(), 0, 0, 0, 0.02); for (const s of [-1, 1]) { box(p, 3.2, 0.12, 0.03, M.steel(), 0, 0.05, 0.75 * s, 0.01); box(p, 0.03, 0.12, 1.5, M.steel(), 1.6 * s, 0.05, 0, 0.01); } const s = group(p, 0, 0.03, 0); s.scale.setScalar(k);
+  ['#17151f', '#c8262f', '#e8ae17', '#2b5fb8', '#2f8f4e'].forEach((c, i) => { I.inkBottle(s, c, -0.14 + i * 0.045, 0, -0.04); I.cap(s, c, -0.13 + i * 0.032, 0, 0.03); }); I.towels(s, 0.125, 0, -0.02); I.spray(s, 0.06, 0, 0.045); bake(t);
+}
+function skinBase(hex) { // teint nuancé : marbrures, grains de beauté, estompés vers les bords
+  const c = L.base, n = noise(256, 10, 3 + (parseInt(hex.slice(1), 16) % 90), 4), rgb = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)), v = document.createElement('canvas'); v.width = v.height = 256; const x = v.getContext('2d'), im = x.createImageData(256, 256);
+  for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i++) { const e = clamp(Math.min(i, j, 255 - i, 255 - j) / 40), t = (n[j * 256 + i] - 0.5) * e, q = (j * 256 + i) * 4; im.data[q] = rgb[0] * (1 + t * 0.10); im.data[q + 1] = rgb[1] * (1 + t * 0.20); im.data[q + 2] = rgb[2] * (1 + t * 0.17); im.data[q + 3] = 255; }
+  x.putImageData(im, 0, 0); c.imageSmoothingEnabled = true; c.drawImage(v, 0, 0, 1000, 1000); c.fillStyle = hex; c.fillRect(0, 0, 1000, 4); c.fillRect(0, 996, 1000, 4); c.fillRect(0, 0, 4, 1000); c.fillRect(996, 0, 4, 1000);
+  for (let i = 0; i < 5; i++) { const a = 60 + ((i * 397 + rgb[1]) % 880), b = i % 2 ? 50 + ((i * 113) % 90) : 860 + ((i * 71) % 90); c.fillStyle = `rgba(${rgb.map(q => (q * 0.45) | 0)},.55)`; c.beginPath(); c.arc(a, b, 2 + (i % 3), 0, 7); c.fill(); }
+}
+const bodies = new Map();
+/** Peau de la zone, avec coordonnées de dessin, et version légère pour viser. */
+function body(id) {
+  if (!bodies.has(id)) {
+    const g = limbGeometry(id), R = g.userData.R, p = g.attributes.position, uv = new Float32Array(p.count * 2), ix = g.index.array, keep = [];
+    for (let i = 0; i < p.count; i++) { uv[i * 2] = 0.5 + p.getX(i); uv[i * 2 + 1] = id === 'dos' ? 0.5 - p.getZ(i) : 0.5 - Math.atan2(p.getZ(i), p.getY(i) + R) * R; }
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); const ok = i => Math.abs(uv[i * 2] - 0.5) < 0.8 && Math.abs(uv[i * 2 + 1] - 0.5) < 0.8 && g.attributes.normal.getY(i) > -0.3; for (let i = 0; i < ix.length; i += 3) if (ok(ix[i]) || ok(ix[i + 1]) || ok(ix[i + 2])) keep.push(ix[i], ix[i + 1], ix[i + 2]);
+    const q = new THREE.BufferGeometry(); q.setAttribute('position', p); q.setAttribute('uv', g.attributes.uv); q.setIndex(keep); bodies.set(id, { g, q, R });
   }
-  g.computeVertexNormals(); return g;
+  return bodies.get(id);
 }
+/** Index spatial : points par case. */
+function buckets(list) { const m = new Map(); for (const s of list) { const k = ((s.x / CELL) | 0) * 1000 + ((s.y / CELL) | 0); if (!m.has(k)) m.set(k, []); m.get(k).push(s); } return m; }
+function* near(m, x, y, r = CELL) { const a = ((x - r) / CELL) | 0, b = ((x + r) / CELL) | 0, c = ((y - r) / CELL) | 0, d = ((y + r) / CELL) | 0; for (let i = a; i <= b; i++) for (let j = c; j <= d; j++) { const l = m.get(i * 1000 + j); if (l) yield* l; } }
 
-/** Prépare une séance. order : { design, size, spot } */
+/** Prépare une séance. order : { design, size, spot, tol } */
 export class Session {
-  constructor(order, skinHex) {
+  constructor(order, skinHex, { prep = true } = {}) {
     if (!L) initScene();
-    Object.assign(this, { order, skin: skinHex });
-    this.tool = 'line'; this.R = order.spot.r;
-    this.zoom = 1.1; this.cx = 0.5; this.cy = 0.5; this.pain = 0; this.flinch = new THREE.Vector2(); this.fv = new THREE.Vector2(); this.t = 0;
+    Object.assign(this, { order, skin: skinHex }); const b = body(order.spot.id); this.R = b.R; this.tool = prep ? 'wipe' : 'line'; this.phase = prep ? 'prep' : 'ink'; this.reveal = prep ? 0 : 1;
+    this.cx = 0.5; this.cy = 0.5; this.yaw = 0; this.pain = 0; this.flinch = new THREE.Vector2(); this.fv = new THREE.Vector2(); this.t = 0; this.well = 1; this.dip = 0; this.wipes = 0;
     this.ptr = null; this.down = false; this.speed = 0; this.last = null; this.depth = 1; this.warn = '';
-    this.st = { prec: 0, n: 0, ok: 0, len: 0, spill: 0, fillN: 0, hurt: 0, wet: 0, flinches: 0 };
-    this.prepare();
+    this.st = { prec: 0, n: 0, ok: 0, len: 0, spill: 0, fillN: 0, hurt: 0, wet: 0, flinches: 0, sp: 0, sp2: 0, spn: 0 };
+    this.line = { ...TOOLS.line, r: STYLES[order.design.style].w }; this.prepare();
     for (const k in L) L[k].clearRect(0, 0, 1000, 1000);
-    this.drawStencil(); this.dirty = [0, 0, 1000, 1000]; this.compose();
-    limb?.geometry.dispose(); if (limb) pivot.remove(limb);
-    limb = new THREE.Mesh(limbGeometry(this.R), skinMat); limb.castShadow = limb.receiveShadow = true; pivot.add(limb); pivot.position.y = -this.R;
-    this.zoom = clamp(0.92 / order.size.k, 0.9, 1.5); this.update(0);
+    skinBase(skinHex); this.drawStencil(); this.dirty = [0, 0, 1000, 1000]; dress(this.R);
+    if (limb) pivot.remove(limb); limb = new THREE.Mesh(b.g, skinMat); limb.position.y = b.R; limb.castShadow = limb.receiveShadow = true; pivot.add(limb); pick = new THREE.Mesh(b.q, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); pick.position.y = b.R; pick.visible = false; if (pivot.userData.pick) pivot.remove(pivot.userData.pick); pivot.userData.pick = pick; pivot.add(pick);
+    if (prep) this.foam(); this.compose(); this.home(); this.zoom = this.goal.zoom; this.update(0);
   }
+  /** Revient au cadrage confortable. */
+  home() { this.goal = { zoom: clamp(0.94 / this.order.size.k, 0.9, 1.5), cx: 0.5, cy: 0.5, yaw: 0 }; }
 
   prepare() {
     const g = geometry(this.order.design), k = this.order.size.k, T = ([x, y]) => [500 + (x - 500) * k, 500 + (y - 500) * k];
     this.lines = g.lines.map(l => l.map(T)); this.fills = g.fills.map(f => ({ c: f.c, pts: f.pts.map(T), holes: f.holes.map(h => h.map(T)) }));
-    this.colors = [...new Set(this.fills.map(f => f.c))]; this.color = this.colors[0] ?? BLACK;
-    this.samples = this.lines.flat().map(([x, y]) => ({ x, y, ink: 0 }));
-    const tc = document.createElement('canvas').getContext('2d'); this.grid = [];
+    this.colors = [...new Set(this.fills.map(f => f.c))].filter(c => c !== SHADE); this.color = this.colors[0] ?? BLACK; this.shaded = this.fills.some(f => f.c === SHADE);
+    this.samples = this.lines.flatMap((l, li) => l.map(([x, y], i) => ({ x, y, ink: 0, b: li * 1000 + ((i / 14) | 0), ox: 0, oy: 0, n: 0 })));
+    const tc = document.createElement('canvas').getContext('2d'), seen = new Map();
     for (const f of this.fills) {
       const p = f.path = new Path2D(); tracePts(p, f.pts); p.closePath(); for (const h of f.holes) { tracePts(p, h); p.closePath(); }
-      const xs = f.pts.map(q => q[0]), ys = f.pts.map(q => q[1]);
-      for (let x = Math.min(...xs); x < Math.max(...xs); x += 9) for (let y = Math.min(...ys); y < Math.max(...ys); y += 9) if (tc.isPointInPath(p, x, y, 'evenodd')) this.grid.push({ x, y, c: f.c, ink: 0 });
+      const xs = f.pts.map(q => q[0]), ys = f.pts.map(q => q[1]), sh = f.c === SHADE ? 's' : '';
+      for (let x = Math.ceil(Math.min(...xs) / 9) * 9; x < Math.max(...xs); x += 9) for (let y = Math.ceil(Math.min(...ys) / 9) * 9; y < Math.max(...ys); y += 9) if (tc.isPointInPath(p, x, y, 'evenodd')) seen.set(`${sh}${x}_${y}`, { x, y, c: f.c, ink: 0, h: 0 }); // la zone du dessus l'emporte
     }
-    // une zone recouverte par une autre prend la couleur du dessus
-    const seen = new Map(); for (const q of this.grid) seen.set(`${Math.round(q.x / 9)}_${Math.round(q.y / 9)}`, q); this.grid = [...seen.values()];
-    this.test = (x, y) => this.fills.some(f => f.c === this.color && tc.isPointInPath(f.path, x, y, 'evenodd'));
+    this.grid = [...seen.values()]; this.bs = buckets(this.samples); this.bg = buckets(this.grid);
+    this.test = (x, y) => { const c = this.pigment; return this.fills.some(f => f.c === c && tc.isPointInPath(f.path, x, y, 'evenodd')); };
   }
+  get pigment() { return this.tool === 'shade' ? SHADE : this.color; }
   drawStencil() {
     const c = L.stencil; c.lineCap = c.lineJoin = 'round';
-    c.globalAlpha = 0.26; for (const f of this.fills) { c.fillStyle = f.c; c.fill(f.path, 'evenodd'); }
-    c.globalAlpha = 0.85; c.strokeStyle = parseInt(this.skin.slice(1, 3), 16) < 170 ? '#d6c8ff' : '#5b3fb0'; c.lineWidth = 3.4;
+    for (const f of this.fills) { c.globalAlpha = f.c === SHADE ? 0.13 : 0.24; c.fillStyle = f.c === SHADE ? '#3a2f6a' : f.c; c.fill(f.path, 'evenodd'); }
+    c.globalAlpha = 0.85; c.strokeStyle = parseInt(this.skin.slice(1, 3), 16) < 170 ? '#d6c8ff' : '#5b3fb0'; c.lineWidth = 3.2;
     for (const l of this.lines) { c.beginPath(); tracePts(c, l); c.stroke(); }
     c.globalAlpha = 1;
   }
+  /** Savon vert à essuyer avant de poser le stencil. */
+  foam() {
+    const c = L.puddle, k = this.order.size.k * 430; this.cells = [];
+    for (let i = 0; i < 900; i++) { const a = Math.random() * 7, r = Math.sqrt(Math.random()) * k * 1.12, x = 500 + Math.cos(a) * r, y = 500 + Math.sin(a) * r, q = 7 + Math.random() * 26; const g = c.createRadialGradient(x - q * 0.3, y - q * 0.3, q * 0.1, x, y, q); g.addColorStop(0, 'rgba(236,244,238,.7)'); g.addColorStop(0.7, 'rgba(226,246,232,.42)'); g.addColorStop(0.93, 'rgba(214,232,222,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.beginPath(); c.arc(x, y, q, 0, 7); c.fill(); }
+    for (let x = 80; x < 960; x += 55) for (let y = 80; y < 960; y += 55) if (Math.hypot(x - 500, y - 500) < k * 1.02) this.cells.push({ x, y, ok: 0 });
+  }
+  get clean() { return this.cells ? this.cells.filter(c => c.ok).length / this.cells.length : 1; }
   mark(x, y, r) { const d = this.dirty; if (!d) this.dirty = [x - r, y - r, x + r, y + r]; else { d[0] = Math.min(d[0], x - r); d[1] = Math.min(d[1], y - r); d[2] = Math.max(d[2], x + r); d[3] = Math.max(d[3], y + r); } }
   compose() {
     if (!this.dirty) return;
     let [a, b, c, d] = this.dirty.map(v => v * K); a = Math.max(0, Math.floor(a) - 2); b = Math.max(0, Math.floor(b) - 2); c = Math.min(RES, Math.ceil(c) + 2); d = Math.min(RES, Math.ceil(d) + 2);
     this.dirty = null; const w = c - a, h = d - b; if (w <= 0 || h <= 0) return;
-    const o = L.out; o.save(); o.setTransform(1, 0, 0, 1, 0, 0); o.globalAlpha = 1; o.fillStyle = this.skin; o.fillRect(a, b, w, h);
-    for (const k of ['red', 'stencil', 'color', 'line', 'puddle']) { if (k === 'stencil' && this.done) continue; o.globalAlpha = k === 'line' ? 0.94 : k === 'color' ? 0.88 : 1; o.drawImage(L[k].canvas, a, b, w, h, a, b, w, h); }
+    const o = L.out, A = { stencil: this.done ? 0 : this.reveal, shade: 0.44, color: 0.87, line: 0.93 }; o.save(); o.setTransform(1, 0, 0, 1, 0, 0); o.globalAlpha = 1;
+    for (const k of ['base', 'red', 'stencil', 'shade', 'color', 'line', 'puddle']) { o.globalAlpha = A[k] ?? 1; if (o.globalAlpha) o.drawImage(L[k].canvas, a, b, w, h, a, b, w, h); }
     o.restore(); texture.needsUpdate = true;
   }
 
   /** Pointeur en pixels écran ; renvoie la position sur la peau. */
   locate(sx, sy, w, h) {
     this.ray ??= new THREE.Raycaster(); this.ray.setFromCamera(new THREE.Vector2((sx / w) * 2 - 1, 1 - (sy / h) * 2), tCam);
-    const hit = this.ray.intersectObject(limb)[0]; if (!hit) return null;
+    const hit = this.ray.intersectObject(pick)[0]; if (!hit) return null;
     return { x: hit.uv.x * 1000, y: (1 - hit.uv.y) * 1000, w: hit.point };
   }
-  pan(dx, dy) { this.cx = clamp(this.cx + dx, 0.1, 0.9); this.cy = clamp(this.cy + dy, 0.1, 0.9); }
-  setZoom(z) { this.zoom = clamp(z, 0.8, 3.2); }
+  pan(dx, dy) { const c = Math.cos(this.yaw), s = Math.sin(this.yaw); this.goal.cx = clamp(this.goal.cx + dx * c + dy * s, 0.1, 0.9); this.goal.cy = clamp(this.goal.cy - dx * s + dy * c, 0.1, 0.9); }
+  setZoom(z) { this.goal.zoom = clamp(z, 0.8, 3.4); }
+  turn(a) { this.goal.yaw += a; }
+
+  /** Trempe l'aiguille dans le godet. */
+  refill() { if (this.dip <= 0 && this.phase === 'ink') { this.dip = 0.65; this.last = null; this.down = false; sfx('dip'); } }
+  cfg() { return this.tool === 'line' || this.tool === 'wipe' ? this.line : TOOLS[this.tool]; }
 
   /** p : {x, y, w}, on : aiguille active, depth : 0..1 (null si pas de pression), dt en secondes */
   move(p, on, depth, dt) {
     this.ptr = p; if (!p) { this.last = null; this.down = false; return; }
-    if (this.tool === 'wipe') { if (on) this.wipe(p.x, p.y); this.down = on; this.last = p; return; }
-    if (!on) { this.last = null; this.down = false; this.speed *= 0.8; return; }
+    if (this.tool === 'wipe') { if (on) this.wipe(p.x, p.y); this.down = on; this.last = on ? p : null; return; }
+    if (!on || this.dip > 0 || this.phase !== 'ink') { this.last = null; this.down = false; this.speed *= 0.8; return; }
     if (!this.down || !this.last) { this.down = true; this.last = p; this.carry = 0; this.lag = 0; this.speed = this.cfg().lo * 1.5; return; }
     const c = this.cfg(), dx = p.x - this.last.x, dy = p.y - this.last.y, dist = Math.hypot(dx, dy);
     if (dist > 160) { this.last = p; this.lag = 0; return; }
     this.lag = (this.lag ?? 0) + dt;   // temps écoulé depuis le dernier point encré
     if (this.lag > 0) this.speed += (dist / this.lag - this.speed) * clamp(dt * 14);
-    this.depth = depth ?? 0.5; const tol = tier('machine').tol, hi = c.hi * tol, slow = clamp(this.speed / c.lo), deep = clamp((this.depth - 0.72) / 0.28), light = depth === null ? 1 : clamp(this.depth / 0.22, 0.15, 1);
-    const ink = (this.speed > hi ? clamp(1 - (this.speed - hi) / (hi * 0.9), 0.12) : 1) * light, blow = Math.max(slow < 1 ? 1 - slow : 0, deep * 0.8), good = this.speed <= hi * 1.08 && this.speed >= c.lo * 0.7 && !deep && light > 0.9;
-    this.warn = this.speed > hi * 1.08 ? 'Trop vite' : this.speed < c.lo * 0.7 ? 'Trop lent' : deep ? 'Trop fort' : light < 0.9 ? 'Appuie un peu plus' : '';
-    this.st.len += dist; if (good) this.st.ok += dist;
-    this.pain = clamp(this.pain + dt * (0.045 + blow * 0.16) * this.order.spot.pain * tier('chaise').pain);
+    this.depth = depth ?? 0.5; const hi = this.hi, slow = clamp(this.speed / c.lo), deep = clamp((this.depth - 0.72) / 0.28), light = depth === null ? 1 : clamp(this.depth / 0.22, 0.15, 1), flow = clamp(this.well / 0.14, 0.08, 1);
+    const ink = (this.speed > hi ? clamp(1 - (this.speed - hi) / (hi * 0.9), 0.12) : 1) * light * flow, blow = Math.max(slow < 1 ? 1 - slow : 0, deep * 0.8), good = this.speed <= hi * 1.08 && this.speed >= c.lo * 0.7 && !deep && light > 0.9;
+    this.warn = flow < 0.95 ? 'Plus d\'encre, trempe l\'aiguille' : this.speed > hi * 1.08 ? 'Trop vite' : this.speed < c.lo * 0.7 ? 'Trop lent' : deep ? 'Trop fort' : light < 0.9 ? 'Appuie un peu plus' : '';
+    this.st.len += dist; if (good) this.st.ok += dist; this.well = Math.max(0, this.well - dist / c.cap);
+    this.pain = clamp(this.pain + (dt * (0.045 + blow * 0.16) * this.order.spot.pain * tier('chaise').pain * (1 - S.skills.douceur * 0.08)) / (this.order.tol ?? 1));
     if (blow > 0.5) this.st.hurt += dt;
     if (dist < 0.4) { if (blow > 0.4) this.blot(p.x, p.y, blow, dt); return; }
-    let s = c.step - this.carry; const j = tier('machine').jitter * (this.tool === 'line' ? 1 : 0.6);
+    let s = c.step - this.carry; const j = this.shake * (this.tool === 'line' ? 1 : 0.6);
     for (; s <= dist; s += c.step) { const q = s / dist; this.stamp(this.last.x + dx * q + (Math.random() - 0.5) * j, this.last.y + dy * q + (Math.random() - 0.5) * j, ink, blow, c); }
     this.carry = c.step - (s - dist); this.last = p; this.lag = 0;
   }
-  cfg() { return this.tool === 'line' ? LINE : FILL; }
+  get hi() { return this.cfg().hi * tier('machine').tol * (1 + S.skills.rythme * 0.06); }
+  get shake() { return tier('machine').jitter * (1 - S.skills.main * 0.15); }
   blot(x, y, blow, dt) {
-    const c = L[this.tool === 'line' ? 'line' : 'color']; c.globalAlpha = clamp(dt * 2.2 * blow, 0, 0.2); c.fillStyle = this.tool === 'line' ? BLACK : this.color; c.beginPath(); c.arc(x, y, this.cfg().r * 1.9, 0, 7); c.fill(); c.globalAlpha = 1;
+    const c = L[this.tool === 'fill' ? 'color' : this.tool]; c.globalAlpha = clamp(dt * 2.2 * blow, 0, 0.2); c.fillStyle = this.tool === 'fill' ? this.color : BLACK; c.beginPath(); c.arc(x, y, this.cfg().r * 1.9, 0, 7); c.fill(); c.globalAlpha = 1;
     this.redden(x, y, 0.05); this.mark(x, y, 60);
   }
   redden(x, y, a) { const c = L.red, g = c.createRadialGradient(x, y, 0, x, y, 46); g.addColorStop(0, `rgba(214,52,48,${a})`); g.addColorStop(1, 'rgba(214,52,48,0)'); c.fillStyle = g; c.fillRect(x - 46, y - 46, 92, 92); }
@@ -146,15 +167,16 @@ export class Session {
     if (x < 15 || y < 15 || x > 985 || y > 985) return;
     const st = this.st;
     if (this.tool === 'line') {
-      let best = 1e9; for (const s of this.samples) { const d = (s.x - x) ** 2 + (s.y - y) ** 2; if (d < best) best = d; if (d < REACH * REACH) s.ink = Math.min(1, s.ink + ink * 0.095); }
-      best = Math.sqrt(best); st.prec += clamp(1 - (best - 2.5) / 12); st.n++; this.live = best;
-      const o = L.line; o.fillStyle = BLACK; o.globalAlpha = 0.6 * ink * ink; o.beginPath(); o.arc(x, y, c.r * (1 + blow * 0.35), 0, 7); o.fill();
+      let best = 1e9, hit = null; for (const s of near(this.bs, x, y)) { const d = (s.x - x) ** 2 + (s.y - y) ** 2; if (d < best) { best = d; hit = s; } if (d < REACH * REACH) s.ink = Math.min(1, s.ink + ink * 0.095); }
+      best = Math.sqrt(best); st.prec += clamp(1 - (best - 2.2) / 9); st.n++; this.live = best; if (hit && best < 28) { hit.ox += x - hit.x; hit.oy += y - hit.y; hit.n++; }
+      const w = c.r * (1 + blow * 0.35) * (0.82 + 0.18 * ink); st.sp += w; st.sp2 += w * w; st.spn++;
+      const o = L.line; o.fillStyle = BLACK; o.globalAlpha = 0.6 * ink * ink; o.beginPath(); o.arc(x, y, w, 0, 7); o.fill();
       if (blow > 0.25) { o.globalAlpha = 0.03 * blow; o.beginPath(); o.arc(x, y, c.r * 2.6, 0, 7); o.fill(); }
       o.globalAlpha = 1;
     } else {
-      let over = 0; for (const q of this.grid) { if ((q.x - x) ** 2 + (q.y - y) ** 2 < c.r * c.r) { if (q.c === this.color) { if (q.ink >= 1) over++; q.ink = Math.min(1, q.ink + ink * 0.2); } } }
+      const col = this.pigment, sh = this.tool === 'shade'; let over = 0; for (const q of near(this.bg, x, y)) if (q.c === col && (q.x - x) ** 2 + (q.y - y) ** 2 < c.r * c.r) { if (q.ink >= 1) over++; q.h += ink; q.ink = Math.min(1, q.ink + ink * 0.2); }
       const inside = this.test(x, y); st.fillN++; if (!inside) st.spill++; this.live = inside ? 0 : 20;
-      const o = L.color, g = o.createRadialGradient(x, y, c.r * 0.5, x, y, c.r); o.globalAlpha = 0.42 * ink; g.addColorStop(0, this.color); g.addColorStop(1, this.color + '00'); o.fillStyle = g; o.fillRect(x - c.r, y - c.r, c.r * 2, c.r * 2); o.globalAlpha = 1;
+      const o = sh ? L.shade : L.color, h = sh ? BLACK : this.color, g = o.createRadialGradient(x, y, c.r * (sh ? 0.2 : 0.5), x, y, c.r); o.globalAlpha = (sh ? 0.3 : 0.42) * ink; g.addColorStop(0, h); g.addColorStop(1, h + '00'); o.fillStyle = g; o.fillRect(x - c.r, y - c.r, c.r * 2, c.r * 2); o.globalAlpha = 1;
       if (over > 6) st.hurt += 0.002;
     }
     if (Math.random() < 0.1) this.redden(x, y, 0.022 + blow * 0.04);
@@ -162,31 +184,36 @@ export class Session {
     this.mark(x, y, 60);
   }
   spit(x, y) {
-    const o = L.puddle, a = Math.random() * 7, d = 6 + Math.random() * 20, r = 9 + Math.random() * 15; o.fillStyle = this.tool === 'line' ? BLACK : this.color; o.globalAlpha = 0.42;
+    const o = L.puddle, a = Math.random() * 7, d = 6 + Math.random() * 20, r = 9 + Math.random() * 15; o.fillStyle = this.tool === 'fill' ? this.color : BLACK; o.globalAlpha = 0.42;
     for (let i = 0; i < 4; i++) { o.beginPath(); o.ellipse(x + Math.cos(a + i) * d * (i ? 1.2 : 0.5), y + Math.sin(a + i) * d * (i ? 1.2 : 0.5), r / (1 + i * 0.7), r / (1.4 + i * 0.7), a, 0, 7); o.fill(); }
-    o.globalAlpha = 1; this.st.wet++; this.mark(x, y, 75);
+    o.globalAlpha = 1; (this.drops ??= []).push({ x, y }); this.mark(x, y, 75);
   }
   wipe(x, y) {
-    const o = L.puddle, x0 = this.last?.x ?? x, y0 = this.last?.y ?? y; o.save(); o.globalCompositeOperation = 'destination-out'; o.lineCap = 'round'; o.lineWidth = 120; o.globalAlpha = 0.55; o.beginPath(); o.moveTo(x0, y0); o.lineTo(x + 0.1, y); o.stroke(); o.restore();
-    this.st.wet = Math.max(0, this.st.wet - 0.25); this.mark(x, y, 90); this.mark(x0, y0, 90);
+    const o = L.puddle, x0 = this.last?.x ?? x, y0 = this.last?.y ?? y, d = Math.hypot(x - x0, y - y0); o.save(); o.globalCompositeOperation = 'destination-out'; o.lineCap = 'round'; o.lineWidth = 130; o.globalAlpha = this.phase === 'prep' ? 0.4 : 0.55; o.beginPath(); o.moveTo(x0, y0); o.lineTo(x + 0.1, y); o.stroke(); o.restore();
+    const hit = q => { const t = d ? clamp(((q.x - x0) * (x - x0) + (q.y - y0) * (y - y0)) / (d * d)) : 0; return Math.hypot(q.x - x0 - (x - x0) * t, q.y - y0 - (y - y0) * t) < 62; };
+    if (this.phase === 'prep') { for (const c of this.cells) if (!c.ok && hit(c)) c.ok = 1; if (this.clean > 0.93) { this.phase = 'stencil'; this.reveal = 0; this.down = false; sfx('drop'); } }
+    else { if (this.drops) this.drops = this.drops.filter(q => !hit(q)); this.wipes += d; }
+    this.mark(x, y, 95); this.mark(x0, y0, 95);
   }
 
   update(dt) {
-    this.t += dt;
+    this.t += dt; const e = 1 - Math.exp(-dt * 13); for (const k of ['zoom', 'cx', 'cy', 'yaw']) this[k] += (this.goal[k] - (this[k] ?? this.goal[k])) * e;
+    if (this.phase === 'stencil') { this.reveal = Math.min(1, this.reveal + dt * 1.1); this.dirty = [0, 0, 1000, 1000]; if (this.reveal === 1) { L.puddle.clearRect(0, 0, 1000, 1000); this.phase = 'ink'; this.tool = 'line'; this.last = null; this.onready?.(); } }
+    if (this.dip > 0) { this.dip -= dt; if (this.dip <= 0) this.well = 1; }
     const working = this.down && this.tool !== 'wipe';
     if (!working) this.pain = clamp(this.pain - dt * 0.13);
-    if (working && this.pain > 0.72 && Math.random() < dt * (0.4 + (this.pain - 0.72) * 3)) { const a = Math.random() * 7; this.fv.set(Math.cos(a), Math.sin(a)).multiplyScalar(0.55 + this.pain * 0.5); this.st.flinches++; this.jolt = 0.7; sfx('ouch'); }
+    if (working && this.pain > 0.72 && Math.random() < dt * (0.4 + (this.pain - 0.72) * 3)) { const a = Math.random() * 7; this.fv.set(Math.cos(a), Math.sin(a)).multiplyScalar(0.35 + this.pain * 0.3); this.st.flinches++; this.jolt = 0.7; sfx('ouch'); }
     this.jolt = Math.max(0, (this.jolt ?? 0) - dt);
     this.fv.addScaledVector(this.flinch, -160 * dt).multiplyScalar(Math.exp(-dt * 9)); this.flinch.addScaledVector(this.fv, dt);
-    const br = Math.sin(this.t * 1.5) * 0.0022;
-    pivot.position.set(this.flinch.x, -this.R + br, this.flinch.y); pivot.rotation.x = -(this.cy - 0.5) / this.R;
-    rig.scale.setScalar(0.72 / Math.pow(this.zoom, 0.8));
-    const D = 0.6 / Math.min(1, tCam.aspect) / this.zoom / Math.tan((FOV / 2) * Math.PI / 180), x = this.cx - 0.5;
-    tCam.position.set(x, D * 0.955, D * 0.3); tCam.lookAt(x, 0, 0); tCam.updateMatrixWorld();
-    const p = this.ptr; rig.visible = !!p && this.tool !== 'wipe'; tipShadow.visible = !!p;
+    const br = Math.sin(this.t * 1.5) * 0.0022, flat_ = this.order.spot.id === 'dos';
+    pivot.position.set(this.flinch.x, -this.R + br, this.flinch.y - (flat_ ? this.cy - 0.5 : 0)); pivot.rotation.x = flat_ ? 0 : -(this.cy - 0.5) / this.R; pivot.updateMatrixWorld();
+    const D = 0.6 / Math.min(1, tCam.aspect) / this.zoom / Math.tan((FOV / 2) * Math.PI / 180), x = this.cx - 0.5, s = Math.sin(this.yaw), c = Math.cos(this.yaw);
+    tCam.position.set(x + D * 0.34 * s, D * 0.94, D * 0.34 * c); tCam.lookAt(x, 0, 0); tCam.updateMatrixWorld();
+    const p = this.ptr, wipe = this.tool === 'wipe'; rig.visible = !!p && !wipe && this.phase === 'ink'; ring.visible = !!p && !wipe && this.phase === 'ink' && this.dip <= 0; rag.visible = !!p && wipe && this.phase !== 'stencil'; rig.rotation.y = rag.rotation.y = this.yaw;
     if (p) {
-      const v = working ? (Math.random() - 0.5) * 0.0016 * tier('machine').jitter : 0; rig.position.set(p.w.x + v, p.w.y + (working ? 0 : 0.03), p.w.z + v);
-      tipShadow.position.copy(p.w); tipShadow.position.y += 0.002; const r = this.tool === 'wipe' ? 6 : (this.tool === 'line' ? 0.9 : 1.5) / Math.sqrt(this.zoom); tipShadow.scale.setScalar(r); tipShadow.material.color.set(working ? (this.live > REACH ? '#ff4d4d' : '#7dffa8') : '#ffffff');
+      const v = working ? (Math.random() - 0.5) * 0.0018 * this.shake : 0, k = 1 / Math.pow(this.zoom, 0.7), u = this.dip > 0 ? Math.sin((1 - this.dip / 0.65) * Math.PI) : 0; rig.scale.setScalar(0.74 * k); rig.position.set(p.w.x + v - u * 0.5, p.w.y + (working ? 0 : 0.03) + u * 0.45, p.w.z + v - u * 0.55);
+      ring.position.copy(p.w); ring.position.y += 0.002; ring.scale.setScalar((this.tool === 'line' ? 0.9 : 1.6) / Math.sqrt(this.zoom)); ring.material.color.set(working ? (this.live > REACH ? '#ff4d4d' : '#7dffa8') : '#ffffff');
+      rag.position.copy(p.w); rag.position.y += 0.004;
     }
     machine(working, this.pain); this.compose();
   }
@@ -194,19 +221,21 @@ export class Session {
   get cover() { let n = 0; for (const s of this.samples) if (s.ink >= 0.5) n++; return n / this.samples.length; }
   get fillCover() { if (!this.grid.length) return 1; let n = 0; for (const s of this.grid) if (s.ink >= 0.5) n++; return n / this.grid.length; }
   get precision() { return this.st.n ? this.st.prec / this.st.n : 1; }
+  /** Remplissage homogène : pas de trous ni de zones passées dix fois. */
+  get even() { const h = this.grid.filter(q => q.h > 0.4).map(q => Math.min(q.h, 30)); if (h.length < 5) return 0; const m = h.reduce((a, b) => a + b) / h.length, sd = Math.sqrt(h.reduce((a, b) => a + (b - m) ** 2, 0) / h.length); return clamp(1.45 - (sd / m) * 1.25) * clamp(this.fillCover / 0.9); }
+  /** Proportions : un tracé décalé ou penché sur toute une portion compte plus qu'un léger tremblement. */
+  get shape() { const b = new Map(); for (const s of this.samples) if (s.n) { const q = b.get(s.b) ?? [0, 0, 0]; q[0] += s.ox; q[1] += s.oy; q[2] += s.n; b.set(s.b, q); } if (!b.size) return 0; let t = 0; for (const [x, y, n] of b.values()) t += clamp(1 - (Math.hypot(x, y) / n - 1.6) / 9); return t / b.size; }
   score() {
-    const s = this.st, prec = s.n ? this.precision : 0, cov = clamp(this.cover / 0.97), reg = s.len ? s.ok / s.len : 0, care = clamp(1 - s.hurt * 0.1 - s.flinches * 0.05);
-    const has = this.grid.length > 0, fill = has ? clamp(this.fillCover / 0.95) * (1 - clamp(s.fillN ? (s.spill / s.fillN) * 1.8 : 0)) : null;
-    const base = has ? prec * 0.36 + cov * 0.22 + fill * 0.22 + reg * 0.12 + care * 0.08 : prec * 0.48 + cov * 0.28 + reg * 0.15 + care * 0.09;
-    const total = base * (0.3 + 0.7 * cov) * (has ? 0.6 + 0.4 * clamp(this.fillCover / 0.95) : 1), stars = total >= 0.9 ? 5 : total >= 0.78 ? 4 : total >= 0.62 ? 3 : total >= 0.42 ? 2 : 1;
-    return { total, stars, prec, cov, fill, reg, care };
+    const s = this.st, on = s.n > 0, prec = on ? this.precision : 0, cov = clamp(this.cover / 0.97), sd = s.spn ? Math.sqrt(Math.max(0, s.sp2 / s.spn - (s.sp / s.spn) ** 2)) / (s.sp / s.spn) : 0, reg = s.len ? clamp((s.ok / s.len) * 0.75 + clamp(1 - sd * 5) * 0.25) : 0;
+    const drops = this.drops?.length ?? 0, care = clamp(1 - s.hurt * 0.1 - s.flinches * 0.05 - drops * 0.05), has = this.grid.length > 0, fill = has ? clamp(this.fillCover / 0.95) * (1 - clamp(s.fillN ? (s.spill / s.fillN) * 1.8 : 0)) : null, even = has ? this.even : null, shape = this.shape;
+    const base = has ? prec * 0.30 + shape * 0.08 + cov * 0.20 + fill * 0.17 + even * 0.07 + reg * 0.10 + care * 0.08 : prec * 0.40 + shape * 0.10 + cov * 0.27 + reg * 0.14 + care * 0.09;
+    const total = base * (0.3 + 0.7 * cov) * (has ? 0.6 + 0.4 * clamp(this.fillCover / 0.95) : 1), stars = total >= 0.92 ? 5 : total >= 0.82 ? 4 : total >= 0.66 ? 3 : total >= 0.42 ? 2 : 1;
+    return { total, stars, prec, shape, cov, reg, fill, even, care, drops };
   }
   /** Termine : nettoie la peau et renvoie la photo et le calque d'encre. */
   finish() {
-    this.done = true; this.down = false; this.ptr = null; machine(false);
-    L.puddle.clearRect(0, 0, 1000, 1000); this.dirty = [0, 0, 1000, 1000]; this.compose();
-    const photo = document.createElement('canvas'); photo.width = photo.height = 420; const s = (this.order.size.k * 0.5 + 0.05) * RES; photo.getContext('2d').drawImage(L.out.canvas, RES / 2 - s, RES / 2 - s, s * 2, s * 2, 0, 0, 420, 420);
-    const ink = document.createElement('canvas'); ink.width = ink.height = 256; const c = ink.getContext('2d'); for (const k of ['color', 'line']) c.drawImage(L[k].canvas, RES / 2 - s, RES / 2 - s, s * 2, s * 2, 0, 0, 256, 256);
-    return { photo, ink };
+    this.done = true; this.down = false; this.ptr = null; machine(false); L.puddle.globalAlpha = 1; if (!this.drops?.length) L.puddle.clearRect(0, 0, 1000, 1000); this.dirty = [0, 0, 1000, 1000]; this.compose();
+    const s = (this.order.size.k * 0.5 + 0.05) * RES, cut = (n, ks) => { const c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'); for (const [k, a] of ks) { x.globalAlpha = a; x.drawImage(L[k].canvas, RES / 2 - s, RES / 2 - s, s * 2, s * 2, 0, 0, n, n); } return c; };
+    return { photo: cut(420, [['out', 1]]), ink: cut(256, [['shade', 0.44], ['color', 0.9], ['line', 1]]) };
   }
 }

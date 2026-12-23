@@ -5,27 +5,32 @@ import * as World from './world.js';
 import * as C from './clients.js';
 import * as UI from './ui.js';
 import { Session, tScene, tCam } from './tattoo.js';
+import { loadPeople } from './people.js';
+import { initIcons, img } from './icons.js';
+import { Post } from './post.js';
 import { thumb } from './designs.js';
-import { S, load, save, reset, PRODUCTS, OPEN_MIN, CLOSE_MIN, earn, addXP, addRep, rent, euro } from './state.js';
+import { S, load, save, reset, PRODUCTS, OPEN_MIN, CLOSE_MIN, earn, addXP, addRep, charges, euro } from './state.js';
 import { unlock, sfx, machine } from './audio.js';
 
 const { $, toast } = UI, { scene, colliders, SPOT, W } = World;
 const canvas = $('view');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.05;
+const post = new Post(renderer);
 const cam = new THREE.PerspectiveCamera(66, 1, 0.05, 90); cam.rotation.order = 'YXZ'; scene.add(cam);
 {
   const pm = new THREE.PMREMGenerator(renderer), env = pm.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environment = env; scene.environmentIntensity = 0.42; tScene.environment = env; tScene.environmentIntensity = 0.45;
+  scene.environment = env; scene.environmentIntensity = 0.32; tScene.environment = env; tScene.environmentIntensity = 0.35;
+  await loadPeople(); initIcons(renderer, env);
 }
 
 const G = { mode: 'title', open: false, session: null, client: null, target: null, carry: null, deliveries: [], boxes: [] };
 const me = { x: 0.2, z: 1.9, yaw: 0.35, pitch: -0.06, vx: 0, vz: 0, bob: 0 };
 let vw = 1, vh = 1;
+let ratio = Math.min(devicePixelRatio || 1, 2);
 function resize() {
-  vw = innerWidth; vh = innerHeight; renderer.setSize(vw, vh, false);
+  vw = innerWidth; vh = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(vw, vh, false);
   for (const c of [cam, tCam]) { c.aspect = vw / vh; c.updateProjectionMatrix(); }
   cam.fov = vw > vh ? 62 : 78; cam.updateProjectionMatrix();
 }
@@ -42,9 +47,9 @@ function shelve(shelf) {
 
 /* ---------- Interactions ---------- */
 const boxOf = (() => { const b = new THREE.Box3(); return (o, grow = 0) => b.setFromObject(o).expandByScalar(grow).clone(); })();
-let fixed;
+let fixed; const shelfBox = (z, w) => new THREE.Box3(new THREE.Vector3(4.45, 0, z - w / 2), new THREE.Vector3(5, 2.3, z + w / 2));
 function targets() {
-  fixed ??= { sign: boxOf(W.sign, 0.12), pc: boxOf(W.pc, 0.1), stock: boxOf(W.stock), vitrine: boxOf(W.vitrine), chair: boxOf(W.chair, 0.05) };
+  fixed ??= { sign: boxOf(W.sign, 0.12), pc: new THREE.Box3(new THREE.Vector3(2.5, 1.0, 0.1), new THREE.Vector3(2.95, 1.7, 0.95)), stock: shelfBox(-3, 1.7), vitrine: shelfBox(-1, 1.5), chair: boxOf(W.chair, 0.05) };
   const t = [], c = C.atCounter(), k = C.inChair();
   if (G.carry) { t.push([fixed.stock, 'Ranger ici', () => shelve('stock')], [fixed.vitrine, 'Ranger ici', () => shelve('vitrine')]); return t; }
   t.push([fixed.sign, G.open ? 'Fermer le salon' : 'Ouvrir le salon', toggleSign], [fixed.pc, 'Ordinateur', computer]);
@@ -68,22 +73,28 @@ function toggleSign() {
   toast(G.open ? 'Le salon est ouvert !' : 'Le salon est fermé.');
   if (!G.open && S.clock >= CLOSE_MIN) endDay();
 }
-function computer() { UI.shopPanel('stock', { order: k => { G.deliveries.push({ kind: k, t: 6 }); syncBoxes(); toast('Commandé ! Livraison devant la porte.'); }, gear: World.updateGear }); }
-function talk(c) {
-  if (C.chairBusy()) return toast('Le fauteuil est déjà pris.');
-  UI.orderPanel(c, {
-    accept: (price, i) => {
-      const p = [1, 0.94, 0.5, 0.22][i] + (i > 1 ? S.rep / 260 + (S.gear.affiches ? 0.1 : 0) : 0);
-      if (Math.random() > p) { sfx('bad'); toast(`${c.name} trouve ça trop cher et s'en va.`); S.today.lost++; C.leave(c, false); return; }
-      c.price = price; sfx('coin'); toast('Marché conclu ! Rejoins le fauteuil.'); C.toChair(c); S.tutoShop = Math.max(S.tutoShop, 2);
-    },
-    refuse: () => { toast(`${c.name} repart.`); C.leave(c, false); },
+function refit() { World.refit(); C.syncStaff(); fixed = null; }
+function computer() {
+  UI.shopPanel('stock', {
+    order: k => { G.deliveries.push({ kind: k, t: 6 }); syncBoxes(); toast('Commandé ! Livraison devant la porte.'); }, refit, staff: refit,
+    fire: k => { if (C.staff.find(s => s.t === S.team[k])?.job) { toast('Attends la fin de sa séance.'); return false; } S.team.splice(k, 1); refit(); return true; },
   });
 }
+const useStock = c => { S.stock.aiguilles--; S.stock.noir--; if (c.order.design.fills.length) S.stock.couleur--; };
+function talk(c) {
+  const deal = (price, then) => { if (Math.random() > C.accepts(c, price)) { sfx('bad'); toast(`${c.name} trouve ça trop cher et s'en va.`); S.today.lost++; C.leave(c, false); } else { c.price = price; sfx('coin'); then(); } };
+  UI.orderPanel(c, {
+    accept: price => deal(price, () => { toast('Marché conclu ! Rejoins le fauteuil.'); C.toChair(c); S.tutoShop = Math.max(S.tutoShop, 2); }),
+    give: price => deal(price, () => { const s = C.freeStaff(); useStock(c); World.updateStock(); toast(`${s.t.name} s'en occupe.`); C.assign(c, s, price); }),
+    refuse: () => { toast(`${c.name} repart.`); C.leave(c, false); },
+  }, { busy: C.chairBusy(), free: C.freeStaff() });
+}
+C.hooks.staffStart = () => World.updateStock();
+C.hooks.staffDone = (s, c, r, price) => { const { news } = C.judge(c, r, price); earn(price); addRep([0, -3, -1, 1, 2, 3][r.stars]); S.today.tattoos++; S.today.stars += r.stars; sfx('coin'); toast(`${s.t.name} : ${UI.starStr(r.stars)}, +${euro(price)}. ${news}`); save(); };
 function endDay() {
-  G.mode = 'panel'; G.open = false; World.setSign(false); C.clearClients(); const r = rent(); S.money -= r;
-  UI.dayPanel(r, () => {
-    S.day++; S.clock = OPEN_MIN; S.today = { income: 0, spent: 0, tattoos: 0, stars: 0, lost: 0 };
+  G.mode = 'panel'; G.open = false; World.setSign(false); C.clearClients(); S.money -= charges();
+  UI.dayPanel(() => {
+    S.day++; S.clock = OPEN_MIN; S.buzz = Math.floor(S.buzz * 0.6); S.today = { income: 0, spent: 0, tattoos: 0, stars: 0, lost: 0 };
     if (S.money < 40 && (!S.stock.aiguilles || !S.stock.noir)) { S.money += 120; toast('Ta tante te dépanne de 120 €.'); }
     save(); Object.assign(me, { x: 0.2, z: 1.9, yaw: 0.35, pitch: -0.06 }); G.mode = 'shop';
   });
@@ -94,22 +105,26 @@ C.hooks.lost = c => { sfx('bad'); toast(`${c.name} en a marre d'attendre.`); };
 function startTattoo(c) {
   const colored = c.order.design.fills.length > 0;
   if (S.stock.aiguilles < 1 || S.stock.noir < 1 || (colored && S.stock.couleur < 1)) return toast('Il manque du matériel en réserve.');
-  S.stock.aiguilles--; S.stock.noir--; if (colored) S.stock.couleur--;
-  G.mode = 'fade'; G.client = c;
-  UI.fade(() => {
+  useStock(c); G.client = c; input.reset(); sitDown(() => UI.fade(() => {
     G.session = new Session(c.order, c.p.skinHex); G.mode = 'tattoo'; sure = false; T.pen = false; $('pedal').hidden = false; T.reset(); $('shop').hidden = true; $('tat').hidden = false;
     $('refImg').src = thumb(c.order.design); $('refName').textContent = c.order.design.name; $('refInfo').textContent = `${c.order.spot.name}, ${c.order.size.name.toLowerCase()}`;
-    $('mFillBox').hidden = !colored; document.querySelector('[data-tool=fill]').hidden = !colored; $('done').textContent = 'Terminer';
-    $('caps').innerHTML = G.session.colors.map(k => `<button data-c="${k}" style="background:${k}" aria-label="Encre"></button>`).join(''); setTool('line');
+    const s = G.session; $('mFillBox').hidden = !colored; document.querySelector('[data-tool=fill]').hidden = !s.colors.length; document.querySelector('[data-tool=shade]').hidden = !s.shaded; s.onready = () => { setTool('line'); phase(); sfx('tap'); }; phase(); $('done').textContent = 'Terminer';
+    $('caps').innerHTML = G.session.colors.map(k => `<button data-c="${k}" style="background:${k}" aria-label="Encre"></button>`).join(''); drawTools();
     if (!S.tutoTattoo) UI.tutoPanel(`<h2>Tatouer</h2><p><b>Au doigt :</b> pose un doigt sur la peau, l'aiguille apparaît au-dessus. Maintiens la <b>pédale</b> avec l'autre main pour piquer.</p><p><b>Au Pencil ou à la souris :</b> l'aiguille pique dès le contact.</p>
-      <p>Suis le tracé violet en gardant la <b>vitesse dans le vert</b>. L'encre ne s'efface pas !</p><p>Si la douleur monte, lève l'aiguille, sinon le client sursaute. Le chiffon essuie les bavures d'encre. Deux doigts : zoomer et déplacer.</p>`, () => { S.tutoTattoo = 1; save(); });
-  });
+      <p>Essuie d'abord le <b>savon</b> avec le chiffon : le stencil se pose tout seul. Suis le tracé violet en gardant la <b>vitesse dans le vert</b>. L'encre ne s'efface pas !</p><p>Si la douleur monte, lève l'aiguille, sinon le client sursaute. Quand le <b>godet</b> est vide, touche-le. Essuie les gouttes d'encre avant de finir. Deux doigts : zoomer, déplacer, tourner.</p>`, () => { S.tutoTattoo = 1; save(); });
+  }));
 }
-function setTool(t) { G.session.tool = t; G.session.last = null; document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === t)); $('caps').hidden = t !== 'fill'; drawCaps(); }
+/** Avant l'encre, seul le chiffon sert. */
+function phase() { const ink = G.session.phase === 'ink'; $('tat').classList.toggle('prep', !ink); document.querySelectorAll('[data-tool]').forEach(b => { b.disabled = !ink && b.dataset.tool !== 'wipe'; }); }
+function setTool(t) { if (G.session.phase !== 'ink' && t !== 'wipe') return; G.session.tool = t; G.session.last = null; drawTools(); }
+function drawTools() { const t = G.session.tool; document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === t)); $('caps').hidden = t !== 'fill'; drawCaps(); }
 function drawCaps() { document.querySelectorAll('[data-c]').forEach(b => b.classList.toggle('on', b.dataset.c === G.session.color)); }
 document.querySelectorAll('[data-tool]').forEach(b => b.addEventListener('pointerdown', () => { sfx('tap'); setTool(b.dataset.tool); }));
 $('caps').addEventListener('pointerdown', e => { const c = e.target.dataset.c; if (c) { G.session.color = c; drawCaps(); sfx('tap'); } });
-$('zIn').addEventListener('pointerdown', () => G.session.setZoom(G.session.zoom * 1.25)); $('zOut').addEventListener('pointerdown', () => G.session.setZoom(G.session.zoom / 1.25));
+$('zIn').addEventListener('pointerdown', () => G.session.setZoom(G.session.goal.zoom * 1.25)); $('zOut').addEventListener('pointerdown', () => G.session.setZoom(G.session.goal.zoom / 1.25)); $('zHome').addEventListener('pointerdown', () => { G.session.home(); sfx('tap'); });
+$('well').addEventListener('pointerdown', () => G.session.refill());
+for (const [id, k] of [['line', 'liner'], ['fill', 'magnum'], ['shade', 'magnum'], ['wipe', 'chiffon']]) document.querySelector(`[data-tool=${id}] i`).innerHTML = img(k);
+$('well').querySelector('i').innerHTML = img('godet'); $('pedal').querySelector('i').innerHTML = img('pedale');
 let sure = false;
 $('done').addEventListener('click', () => {
   const s = G.session; if (!s || G.mode !== 'tattoo') return;
@@ -118,16 +133,16 @@ $('done').addEventListener('click', () => {
 });
 function finishTattoo() {
   const s = G.session, c = G.client, r = s.score(), { photo, ink } = s.finish(); G.mode = 'panel';
-  const pay = r.stars > 1 ? c.price : Math.round(c.price * 0.5), tip = Math.round(c.price * [0, 0, 0, 0.05, 0.15, 0.3][r.stars] * (S.gear.tapis ? 1.1 : 1));
+  const j = C.judge(c, r, c.price), pay = r.stars > 1 ? c.price : Math.round(c.price * 0.5), tip = Math.round(c.price * [0, 0, 0, 0.05, 0.15, 0.3][r.stars] * (0.5 + j.sat * 0.7) * (S.gear.tapis ? 1.1 : 1));
   sfx(r.stars > 3 ? 'level' : r.stars > 1 ? 'coin' : 'bad');
-  UI.resultPanel(c, r, photo.toDataURL('image/jpeg', 0.85), pay, tip, () => {
-    earn(pay + tip); addRep([0, -7, -2, 1, 3, 5][r.stars]); S.today.tattoos++; S.today.stars += r.stars; S.total++; S.best[c.order.design.id] = Math.max(S.best[c.order.design.id] ?? 0, r.stars);
+  UI.resultPanel(c, r, photo.toDataURL('image/jpeg', 0.85), pay, tip, j, () => {
+    earn(pay + tip); addRep([0, -7, -2, 1, 3, 5][r.stars] + (c.order.exig === 2 && r.stars > 3 ? 2 : 0)); S.today.tattoos++; S.today.stars += r.stars; S.total++; S.best[c.order.design.id] = Math.max(S.best[c.order.design.id] ?? 0, r.stars);
     S.clock = Math.min(CLOSE_MIN, S.clock + 35 + c.order.size.k * 25);
     const small = document.createElement('canvas'); small.width = small.height = 160; small.getContext('2d').drawImage(photo, 0, 0, 160, 160); S.album.unshift({ img: small.toDataURL('image/jpeg', 0.8), who: c.name, stars: r.stars }); S.album.length = Math.min(S.album.length, 18);
     UI.fade(() => {
-      $('tat').hidden = true; $('shop').hidden = false; G.session = null; G.client = null; G.mode = 'shop'; c.p.wearTattoo(ink);
+      $('tat').hidden = true; $('shop').hidden = false; G.session = null; G.client = null; G.mode = 'shop'; c.p.wearTattoo(ink, c.order.spot.id);
       if (S.stock.creme > 0 && r.stars > 1) { S.stock.creme--; earn(PRODUCTS.creme.sell); setTimeout(() => toast(`${c.name} achète une crème : +${euro(PRODUCTS.creme.sell)}`), 1400); }
-      C.leave(c, r.stars > 2); World.updateStock(); World.updateLight(); if (addXP(Math.round((12 + r.stars * 9) * (1 + c.order.design.level * 0.25)))) { sfx('level'); toast(`Niveau ${S.level} ! De nouveaux motifs peuvent être demandés.`); } save();
+      C.leave(c, r.stars > 2); World.updateStock(); World.updateLight(); if (addXP(Math.round((12 + r.stars * 9) * (1 + c.order.design.level * 0.25)))) { sfx('level'); toast(`Niveau ${S.level} ! Nouveaux motifs et un point de technique.`); } save();
     });
   });
 }
@@ -172,9 +187,9 @@ const T = {
   },
   up(e) { if (e.pointerId === this.penId) this.penId = null; this.pts.delete(e.pointerId); if (this.pts.size < 2) this.pinch = null; if (e.pointerId === this.main) { this.main = null; this.sm = null; G.session?.move(null); } },
   zoom() {
-    const [a, b] = [...this.pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y), x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, s = G.session;
-    if (this.pinch) { s.setZoom((s.zoom * d) / this.pinch.d); const u = 1.2 / s.zoom / vh; s.pan(-(x - this.pinch.x) * u, -(y - this.pinch.y) * u); }
-    this.pinch = { d, x, y };
+    const [a, b] = [...this.pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y), x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, s = G.session, r = Math.atan2(b.y - a.y, b.x - a.x);
+    if (this.pinch) { s.setZoom((s.goal.zoom * d) / this.pinch.d); let q = r - this.pinch.r; q = Math.atan2(Math.sin(q), Math.cos(q)); if (d > 70) s.turn(q); const u = 1.2 / s.zoom / vh / Math.min(1, vw / vh); s.pan(-(x - this.pinch.x) * u, -(y - this.pinch.y) * u); }
+    this.pinch = { d, x, y, r };
   },
   hover(e) { const p = G.session.locate(e.clientX, e.clientY, vw, vh); G.session.move(p, false, null, 0); },
   /** Un échantillon de pointeur. La position est lissée si l'option est active. */
@@ -204,7 +219,7 @@ for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, e => 
 document.addEventListener('pointerdown', unlock, true); document.addEventListener('pointerup', unlock, true);
 for (const n of ['touchstart', 'touchmove', 'touchend']) canvas.addEventListener(n, e => e.preventDefault(), { passive: false });
 for (const n of ['gesturestart', 'dblclick', 'contextmenu']) document.addEventListener(n, e => e.preventDefault());
-canvas.addEventListener('wheel', e => { e.preventDefault(); if (G.mode === 'tattoo') G.session.setZoom(G.session.zoom * Math.exp(-e.deltaY * 0.0012)); }, { passive: false });
+canvas.addEventListener('wheel', e => { e.preventDefault(); if (G.mode === 'tattoo') G.session.setZoom(G.session.goal.zoom * Math.exp(-e.deltaY * 0.0012)); }, { passive: false });
 addEventListener('keydown', e => { if (!UI.panelOpen()) { keys[e.code] = true; if (e.code === 'KeyE' && !e.repeat) act(); } });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { input.reset(); if (G.session) T.reset(); });
@@ -213,16 +228,20 @@ $('act').addEventListener('pointerdown', e => { e.preventDefault(); act(); });
 $('menu').addEventListener('click', () => { input.reset(); UI.optionsPanel(title); });
 
 /* ---------- Joueur ---------- */
+/** La caméra glisse vers le tabouret avant la séance. */
+let glide = null;
+function sitDown(then) { const [x, z] = World.STATIONS[0]; G.mode = 'glide'; $('shop').hidden = true; const e = cam.clone(); e.position.set(x + 0.72, 1.28, z + 0.12); e.up.set(0, 1, 0); e.lookAt(x, 0.72, z - 0.1); glide = { t: 0, p0: cam.position.clone(), q0: cam.quaternion.clone(), p1: e.position, q1: e.quaternion.clone(), then }; }
+function updateGlide(dt) { const g = glide; if (!g) return; g.t = Math.min(1, g.t + dt / 0.9); const e = g.t * g.t * (3 - 2 * g.t); cam.position.lerpVectors(g.p0, g.p1, e); cam.quaternion.slerpQuaternions(g.q0, g.q1, e); cam.updateMatrixWorld(); C.clients.forEach(c => c.p.update(dt)); if (g.t === 1 && g.then) { const f = g.then; g.then = null; f(); } }
 function walk(dt) {
   const k = (a, b) => (keys[a] || keys[b] ? 1 : 0);
   const sx = input.jx + k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), sz = input.jy + k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp'), l = Math.max(1, Math.hypot(sx, sz)), sp = 2.9;
   const c = Math.cos(me.yaw), s = Math.sin(me.yaw), tx = ((sx * c + sz * s) / l) * sp, tz = ((-sx * s + sz * c) / l) * sp, e = Math.min(1, dt * 12);
   me.vx += (tx - me.vx) * e; me.vz += (tz - me.vz) * e;
-  const R = 0.27, free = (x, z) => x > -7.5 && x < 7.5 && z > -4 + R && z < 7.7 && (z > 4 || Math.abs(x) < 5 - R) && !colliders.some(b => x > b.x0 - R && x < b.x1 + R && z > b.z0 - R && z < b.z1 + R);
+  const R = 0.27, free = (x, z) => x > -7.5 && x < 7.5 && z > World.backZ() + R && z < 7.7 && (z > 4 || Math.abs(x) < 5 - R) && !colliders.some(b => x > b.x0 - R && x < b.x1 + R && z > b.z0 - R && z < b.z1 + R);
   if (free(me.x + me.vx * dt, me.z)) me.x += me.vx * dt; else me.vx = 0;
   if (free(me.x, me.z + me.vz * dt)) me.z += me.vz * dt; else me.vz = 0;
   me.bob += Math.hypot(me.vx, me.vz) * dt * 4.2;
-  cam.position.set(me.x, 1.58 + Math.sin(me.bob) * 0.018, me.z); cam.rotation.set(me.pitch, me.yaw, 0); cam.updateMatrixWorld();
+  cam.position.set(me.x, 1.6 + Math.sin(me.bob) * 0.018, me.z); cam.rotation.set(me.pitch, me.yaw, 0); cam.updateMatrixWorld();
 }
 function goal() {
   const c = C.atCounter();
@@ -244,7 +263,7 @@ function drawBubbles(show) {
   for (const c of C.clients) {
     if (!['counter', 'seat', 'chair'].includes(c.state)) continue;
     let b = bubbles.get(c);
-    if (!b) { const v = document.createElement('canvas'); v.width = v.height = 160; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(v), depthTest: true, toneMapped: false })); s.material.map.colorSpace = THREE.SRGBColorSpace; s.scale.setScalar(0.36); s.center.set(0.5, 0); scene.add(s); b = { s, v, p: -1, img: new Image() }; b.img.src = thumb(c.order.design); b.img.onload = () => { b.p = -1; }; bubbles.set(c, b); }
+    if (!b) { const v = document.createElement('canvas'); v.width = v.height = 160; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(v), depthTest: true, toneMapped: false })); s.material.map.colorSpace = THREE.SRGBColorSpace; s.scale.setScalar(0.3); s.center.set(0.5, 0); scene.add(s); b = { s, v, p: -1, img: new Image() }; b.img.src = thumb(c.order.design); b.img.onload = () => { b.p = -1; }; bubbles.set(c, b); }
     const q = c.state === 'chair' ? 2 : Math.ceil(c.patience * 24);
     if (q !== b.p || b.st !== c.state) {
       b.p = q; b.st = c.state; const x = b.v.getContext('2d'); x.clearRect(0, 0, 160, 160); x.fillStyle = '#fff6e5'; x.beginPath(); x.moveTo(62, 130); x.lineTo(80, 158); x.lineTo(98, 130); x.fill(); x.beginPath(); x.arc(80, 72, 66, 0, 7); x.fill();
@@ -271,32 +290,42 @@ function updateShop(dt) {
 }
 function updateTattooHud() {
   const s = G.session, pc = v => `${Math.round(v * 100)} %`, put = (id, v) => { if ($(id).textContent !== v) $(id).textContent = v; };
-  put('mPrec', s.st.n ? pc(s.precision) : '–'); put('mCov', pc(s.cover)); put('mFill', pc(s.fillCover)); $('mPain').style.width = pc(s.pain).replace(' ', '');
-  const c = s.cfg(), hi = c.hi * [1, 1.2, 1.4][S.gear.machine], max = hi * 1.7; $('gOk').style.left = `${(c.lo / max) * 100}%`; $('gOk').style.width = `${((hi - c.lo) / max) * 100}%`; $('gNow').style.left = `${Math.min(98, (s.down ? s.speed / max : 0) * 100)}%`;
-  $('gauge').style.visibility = s.tool === 'wipe' ? 'hidden' : ''; put('gMsg', s.jolt > 0 ? 'Le client a sursauté !' : s.down && s.warn ? s.warn : s.pain > 0.7 ? 'Fais une pause' : 'Vitesse');
+  put('mPrec', s.st.n ? pc(s.precision) : '–'); if ((hudT = !hudT)) { put('mCov', pc(s.cover)); put('mFill', pc(s.fillCover)); } $('mPain').style.width = `${Math.round(s.pain * 100)}%`; $('mPain').parentElement.classList.toggle('hot', s.pain > 0.7);
+  const c = s.cfg(), hi = s.hi, max = hi * 1.7; $('gOk').style.left = `${(c.lo / max) * 100}%`; $('gOk').style.width = `${((hi - c.lo) / max) * 100}%`; $('gNow').style.left = `${Math.min(98, (s.down ? s.speed / max : 0) * 100)}%`;
+  $('wellBar').style.height = `${s.well * 100}%`; $('well').classList.toggle('low', s.well < 0.2);
+  document.querySelector('#gauge .track').style.visibility = s.tool === 'wipe' ? 'hidden' : '';
+  put('gMsg', s.phase === 'prep' ? `Essuie le savon : ${pc(Math.min(1, s.clean / 0.93))}` : s.phase === 'stencil' ? 'Pose du stencil…' : s.jolt > 0 ? 'Le client a sursauté !' : s.down && s.warn && s.tool !== 'wipe' ? s.warn : s.pain > 0.7 ? 'Fais une pause' : s.tool === 'wipe' ? 'Essuie les gouttes d\'encre' : 'Vitesse');
 }
+let hudT = false;
+/** Baisse la définition si l'appareil peine, sans toucher au rendu choisi. */
+let slow = 0, seen = 0;
+function adapt(ms) { if (++seen < 90 || ms > 200) return; slow += ((ms > 24 ? 1 : 0) - slow) * 0.02; if (slow > 0.75 && ratio > 1) { ratio = Math.max(1, ratio - 0.25); slow = 0; seen = 0; resize(); } }
+let tick = 0;
+/** Dans le salon, les ombres sont recalculées une image sur trois : invisible à l'œil, bien plus léger. */
+const draw = (sc, c, o) => { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = sc === tScene || tick++ % 3 === 0; post.on = S.opts.fx; post.render(sc, c, o); };
 let last = performance.now();
+const TV = { radius: 0.3, glow: 0.3 };
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now; G.tick?.(dt);
+  const dt = Math.min(0.05, (now - last) / 1000); adapt(now - last); last = now; G.tick?.(dt);
   if (G.mode === 'tattoo') {
-    if (!UI.panelOpen()) T.idle(dt); G.session.update(dt); updateTattooHud(); renderer.render(tScene, tCam);
-  } else if (G.mode === 'panel' && G.session) { G.session.update(dt); renderer.render(tScene, tCam); }
+    if (!UI.panelOpen()) T.idle(dt); G.session.update(dt); updateTattooHud(); draw(tScene, tCam, TV);
+  } else if (G.mode === 'panel' && G.session) { G.session.update(dt); draw(tScene, tCam, TV); }
   else {
-    if (G.mode === 'shop') updateShop(dt);
-    else if (G.mode === 'title') { titleT += dt; const a = Math.sin(titleT * 0.12) * 0.5; cam.position.set(3.2 + Math.sin(a) * 0.7, 1.95, 3.1); cam.lookAt(-2.4, 0.9, -1.9); cam.updateMatrixWorld(); C.updateClients(dt, false); }
-    renderer.render(scene, cam);
+    if (G.mode === 'shop') updateShop(dt); else if (G.mode === 'glide') updateGlide(dt);
+    else if (G.mode === 'title') { titleT += dt; const a = Math.sin(titleT * 0.12) * 0.5; cam.position.set(1.7 + Math.sin(a) * 0.6, 1.62, 2.7); cam.lookAt(-2.3, 1.05, -1.9); cam.updateMatrixWorld(); C.updateClients(dt, false); }
+    draw(scene, cam);
   }
 }
 function title() {
   G.mode = 'title'; $('shop').hidden = true; drawBubbles(false); save();
-  UI.titlePanel(S.total > 0 || S.day > 1 || S.today.spent > 0, { play: begin, fresh: () => { for (const b of G.boxes) scene.remove(b.m); if (G.carry) cam.remove(G.carry.m); G.boxes = []; G.deliveries = []; G.carry = null; G.open = false; World.setSign(false); C.clearClients(); reset(); World.updateStock(); World.updateGear(); begin(); } });
+  UI.titlePanel(S.total > 0 || S.day > 1 || S.today.spent > 0, { play: begin, fresh: () => { for (const b of G.boxes) scene.remove(b.m); if (G.carry) cam.remove(G.carry.m); G.boxes = []; G.deliveries = []; G.carry = null; G.open = false; World.setSign(false); C.clearClients(); reset(); refit(); World.updateStock(); begin(); } });
 }
 function begin() {
   G.mode = 'shop'; $('shop').hidden = false;
   if (!S.tutoShop) UI.tutoPanel('<h2>Bienvenue chez Point d\'Encre</h2><p>Joystick à gauche pour marcher, glisse à droite pour regarder. Vise un objet puis touche le bouton jaune.</p><p>Ouvre le salon, accueille les clients au comptoir, fixe ton prix, puis tatoue-les au fauteuil. Commande ton matériel sur l\'ordinateur et range les cartons livrés.</p>', () => { S.tutoShop = 1; save(); });
 }
 
-load(); World.buildWorld(); for (const k of S.boxes) addBox(k); resize(); title(); $('boot').remove();
+load(); World.buildWorld(); C.syncStaff(); for (const k of S.boxes) addBox(k); resize(); title(); $('boot').remove();
 renderer.setAnimationLoop(frame);
-if (location.hash === '#debug') window.game = { G, S, C, T, World, me, cam, startTattoo, finishTattoo, renderer, frame, endDay, UI };
+if (location.hash === '#debug') window.game = { computer, post, refit, G, S, C, T, World, me, cam, startTattoo, finishTattoo, renderer, frame, endDay, UI };
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !location.hostname.includes('claude')) navigator.serviceWorker.register('sw.js').catch(() => {});

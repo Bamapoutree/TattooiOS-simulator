@@ -7,10 +7,21 @@ const fresh = () => ({
   stock: { aiguilles: 5, noir: 5, couleur: 4, creme: 0 },
   boxes: [], gear: { machine: 0, chaise: 0, plante: 0, neon: 0, tapis: 0, affiches: 0 },
   today: { income: 0, spent: 0, tattoos: 0, stars: 0, lost: 0 },
-  best: {}, total: 0, album: [], tutoShop: 0, tutoTattoo: 0,
-  opts: { offset: true, smooth: true, sound: true, look: 1 },
+  style: { wall: 0, floor: 0, chair: 0 }, room: 0, team: [], regulars: [], buzz: 0, pts: 0, skills: { main: 0, rythme: 0, douceur: 0, charme: 0 },
+  best: {}, total: 0, album: [], cands: [], tutoShop: 0, tutoTattoo: 0,
+  opts: { offset: true, smooth: true, sound: true, fx: true, look: 1 },
 });
 
+export const WALLS = [
+  { name: 'Sarcelle', up: '#eadcc2', low: '#24605f', trim: '#a8683a', brick: '#b5654a' }, { name: 'Bordeaux', up: '#e9d9c4', low: '#6b2a2e', trim: '#8a5630', brick: '#8f5a4c' },
+  { name: 'Nuit', up: '#8f9aa8', low: '#26303f', trim: '#b98a3a', brick: '#5f5a62' }, { name: 'Forêt', up: '#dcdcc0', low: '#35503c', trim: '#a8683a', brick: '#b98a5a' }, { name: 'Terre', up: '#e6c7a2', low: '#8a5630', trim: '#5d3a22', brick: '#c07a50' }];
+export const FLOORS = [{ name: 'Chêne', c: '#b07a4a' }, { name: 'Noyer', c: '#6f4a30' }, { name: 'Frêne clair', c: '#cfae82' }, { name: 'Béton ciré', c: '#c9c2b6', kind: 'beton' }];
+export const CHAIRS = [{ name: 'Rouge', c: '#a53a32' }, { name: 'Bleu', c: '#2f5f8a' }, { name: 'Noir', c: '#2a2830' }, { name: 'Crème', c: '#d9c7a4' }, { name: 'Vert', c: '#3c6650' }];
+/** Locaux : back = mur du fond, posts = postes d'employés possibles. */
+export const ROOMS = [
+  { name: 'Petit salon', back: -4, posts: 0, rent: 40, price: 0, level: 1, desc: 'Un seul poste, le tien.' },
+  { name: 'Atelier', back: -7.6, posts: 2, rent: 95, price: 900, level: 3, desc: 'Deux postes de plus pour des employés. Clients plus nombreux.' },
+  { name: 'Grand studio', back: -11.2, posts: 4, rent: 180, price: 2800, level: 6, desc: 'Quatre postes en plus. Attire les clients prestigieux.' }];
 export const S = fresh();
 export function load() {
   try {
@@ -19,6 +30,7 @@ export function load() {
     const base = fresh();
     for (const k in base) S[k] = d[k] === undefined ? base[k]
       : (typeof base[k] === 'object' && !Array.isArray(base[k])) ? { ...base[k], ...d[k] } : d[k];
+    if (d.skills === undefined) S.pts = Math.max(0, S.level - 1); // partie de la première version
     return true;
   } catch { return false; }
 }
@@ -26,10 +38,10 @@ export function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } c
 export function reset() { const o = S.opts; Object.assign(S, fresh()); S.opts = o; save(); }
 
 export const PRODUCTS = {
-  aiguilles: { name: 'Aiguilles stériles', qty: 10, price: 40, color: '#3f9bd8', shelf: 'stock' },
-  noir: { name: 'Encre noire', qty: 10, price: 45, color: '#3a3648', shelf: 'stock' },
-  couleur: { name: 'Encres couleur', qty: 10, price: 70, color: '#e8517a', shelf: 'stock' },
-  creme: { name: 'Crème cicatrisante', qty: 8, price: 56, color: '#4fb58a', shelf: 'vitrine', sell: 15 },
+  aiguilles: { name: 'Aiguilles stériles', short: 'AIGUILLES', qty: 10, price: 40, color: '#3f9bd8', shelf: 'stock' },
+  noir: { name: 'Encre noire', short: 'NOIR', qty: 10, price: 45, color: '#3a3648', shelf: 'stock' },
+  couleur: { name: 'Encres couleur', short: 'COULEURS', qty: 10, price: 70, color: '#e8517a', shelf: 'stock' },
+  creme: { name: 'Crème cicatrisante', short: 'CRÈME', qty: 8, price: 56, color: '#4fb58a', shelf: 'vitrine', sell: 15 },
 };
 
 export const GEAR = {
@@ -54,10 +66,20 @@ export function spend(n) { if (S.money < n) return false; S.money -= n; S.today.
 /** Ajoute de l'expérience ; renvoie true si un niveau est gagné. */
 export function addXP(n) {
   S.xp += n; let up = false;
-  while (S.xp >= xpNeed(S.level)) { S.xp -= xpNeed(S.level); S.level++; up = true; }
+  while (S.xp >= xpNeed(S.level)) { S.xp -= xpNeed(S.level); S.level++; S.pts++; up = true; }
   return up;
 }
 export const addRep = n => { S.rep = Math.max(0, Math.min(100, S.rep + n)); };
-export const rent = () => 30 + S.level * 10;
+export const rent = () => ROOMS[S.room].rent + S.level * 4;
+export const wages = () => S.team.reduce((a, t) => a + t.wage, 0);
+export const charges = () => rent() + wages();
+/** Techniques à améliorer avec les points gagnés à chaque niveau. */
+export const SKILLS = {
+  main: { name: 'Main sûre', desc: 'La machine tremble 15 % de moins par rang.' },
+  rythme: { name: 'Rythme', desc: 'Zone de bonne vitesse 6 % plus large par rang.' },
+  douceur: { name: 'Main légère', desc: 'La douleur monte 8 % moins vite par rang.' },
+  charme: { name: 'Bagou', desc: 'Les clients acceptent des prix 4 % plus hauts par rang.' },
+};
+export const MAXRANK = 5;
 export const euro = n => `${Math.round(n)} €`;
 export const hhmm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(Math.floor(m % 60)).padStart(2, '0')}`;

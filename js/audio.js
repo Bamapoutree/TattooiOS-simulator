@@ -35,6 +35,7 @@ const SFX = {
   drop: () => { note(130, 0, 0.16, 0.2, 'triangle'); note(90, 0.03, 0.2, 0.15); },
   bad: () => { note(220, 0, 0.18, 0.1, 'triangle'); note(165, 0.14, 0.3, 0.1, 'triangle'); },
   ouch: () => { note(420, 0, 0.1, 0.09, 'triangle'); note(300, 0.07, 0.18, 0.09, 'triangle'); },
+  dip: () => { note(310, 0, 0.09, 0.08); note(420, 0.07, 0.12, 0.07); },
   level: () => [523, 659, 784, 1047].forEach((f, i) => note(f, i * 0.1, 0.5, 0.09, 'triangle')),
 };
 export function sfx(n) { if (ac && ac.state === 'running' && S.opts.sound) SFX[n]?.(); }
