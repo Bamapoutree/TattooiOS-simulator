@@ -1,5 +1,5 @@
 // Briques de modélisation : formes de base, tournage, fusion des objets fixes.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import { RoundedBoxGeometry } from '../vendor/RoundedBoxGeometry.js';
 import { surfaceMat, wood, leatherTex, plaster, concrete, bricks, planks, asphalt, painted, canvas, damask, checker, cobbles } from './textures.js';
 

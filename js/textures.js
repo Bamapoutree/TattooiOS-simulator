@@ -1,5 +1,6 @@
 // Matières procédurales : couleur, relief et rugosité dessinés au démarrage, sans image à télécharger.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
+import { LITE } from './device.js';
 const memo = new Map();
 const once = (k, f) => { if (!memo.has(k)) memo.set(k, f()); return memo.get(k); };
 export const canvas = (w, h = w) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -21,7 +22,14 @@ export function normalFrom(h, n, k) {
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const dx = (h[j * n + w(i + 1)] - h[j * n + w(i - 1)]) * k, dy = (h[w(j + 1) * n + i] - h[w(j - 1) * n + i]) * k, l = 1 / Math.hypot(dx, dy, 1), q = (j * n + i) * 4; d.data[q] = (-dx * l * 0.5 + 0.5) * 255; d.data[q + 1] = (dy * l * 0.5 + 0.5) * 255; d.data[q + 2] = (l * 0.5 + 0.5) * 255; d.data[q + 3] = 255; }
   x.putImageData(d, 0, 0); return c;
 }
-export function wrap(c, rx = 1, ry = rx, color = false) { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 8; if (color) t.colorSpace = THREE.SRGBColorSpace; return t; }
+/** Une image dessinée n'est envoyée qu'une fois à la carte graphique, puis son canevas est vidé : l'iPad manque vite de mémoire. */
+const sources = new WeakMap();
+export function wrap(c, rx = 1, ry = rx, color = false) {
+  const t = new THREE.CanvasTexture(c); if (sources.has(c)) t.source = sources.get(c); else sources.set(c, t.source);
+  t.onUpdate = () => queueMicrotask(() => { c.width = c.height = 1; });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = LITE ? 4 : 8; if (color) t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const fit = c => { if (!LITE || c.width < 1024) return c; const o = canvas(c.width / 2); o.getContext('2d').drawImage(c, 0, 0, o.width, o.height); c.width = c.height = 1; return o; };
 export const fabricNormal = () => once('fab', () => { const n = 128, h = new Float32Array(n * n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) h[y * n + x] = Math.sin((x / n) * 50.265) * Math.sin((y / n) * 50.265) * 0.5 + Math.sin(((x + y) / n) * 100.53) * 0.25; return wrap(normalFrom(h, n, 1.1), 40); });
 export const skinNormal = () => once('skn', () => wrap(normalFrom(noise(256, 32, 5, 3), 256, 3.5), 14));
 
@@ -30,7 +38,7 @@ export function surface(key, n, fn, bump = 3) {
   return once(key, () => {
     const c = canvas(n), r = canvas(n), cx = c.getContext('2d'), rx = r.getContext('2d'), a = cx.createImageData(n, n), b = rx.createImageData(n, n), h = new Float32Array(n * n);
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = y * n + x, q = i * 4, v = fn(x, y, i); a.data[q] = v[0]; a.data[q + 1] = v[1]; a.data[q + 2] = v[2]; h[i] = v[3]; b.data[q] = b.data[q + 1] = b.data[q + 2] = v[4] * 255; a.data[q + 3] = b.data[q + 3] = 255; }
-    cx.putImageData(a, 0, 0); rx.putImageData(b, 0, 0); return { c, n: normalFrom(h, n, bump), r };
+    cx.putImageData(a, 0, 0); rx.putImageData(b, 0, 0); return { c: fit(c), n: fit(normalFrom(h, n, bump)), r: fit(r) };
   });
 }
 export function surfaceMat(s, rx, ry, o = {}) { return new THREE.MeshStandardMaterial({ map: wrap(s.c, rx, ry, true), normalMap: wrap(s.n, rx, ry), roughnessMap: wrap(s.r, rx, ry), roughness: 1, ...o }); }

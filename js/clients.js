@@ -1,5 +1,5 @@
 // Passants, clients, habitués et équipe : arrivée, attente, commande, fauteuil, départ.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import { makePerson, randomLook } from './people.js';
 import { scene, SPOT, STATIONS, stationPath } from './world.js';
 import { DESIGNS, SIZES, SPOTS, STYLES, byId } from './designs.js';
