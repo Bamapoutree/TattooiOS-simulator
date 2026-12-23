@@ -54,7 +54,12 @@ def mesh(f, lo, hi, h, tris):
     # sens des faces cohérent avec les normales
     fn = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]); bad = (fn * n[t].mean(1)).sum(1) < 0
     if bad.mean() > 0.5: t = t[:, ::-1]
-    return v, n, t.astype(np.int32)
+    # là où le champ est anguleux, le gradient ment : on reprend la normale des faces
+    fn = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]); vn = np.zeros_like(v)
+    for k in range(3): np.add.at(vn, t[:, k], fn)
+    vn /= np.maximum(np.linalg.norm(vn, axis=1, keepdims=True), 1e-12); k = step(.2, .75, (n * vn).sum(1))[:, None]
+    n = vn * (1 - k) + n * k; n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-6)
+    return v, n.astype(np.float32), t.astype(np.int32)
 
 def ambient(f, v, n, dist=(0.012, 0.03, 0.06, 0.11)):
     """Occlusion ambiante lue dans le champ de distance."""

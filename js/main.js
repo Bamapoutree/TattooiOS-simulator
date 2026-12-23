@@ -123,7 +123,7 @@ function startTattoo(c) {
   const kinds = needs(o); useUp(o); World.updateTray(); G.client = c; input.reset(); sitDown(() => UI.fade(() => {
     const s = G.session = new Session(o, c.p.skinHex); G.mode = 'tattoo'; sure = false; T.reset(); $('shop').hidden = true; $('tat').hidden = false; G.opened = new Set([`tracer${s.size.tracer}`, ...(kinds.includes('remplir') ? [`remplir${s.size.remplir}`] : [])]);
     $('refImg').src = thumb(o.design); $('refName').textContent = o.design.name; $('refInfo').textContent = `${o.spot.name}, ${o.at[0]}`;
-    $('mFillBox').hidden = !o.design.fills.length; document.querySelector('[data-tool=fill]').hidden = !s.colors.length; document.querySelector('[data-tool=shade]').hidden = !s.shaded; s.onready = () => { setTool('line'); phase(); sfx('tap'); }; s.onplace = () => { phase(); toast('Pose le stencil sur le repère dessiné par le client.'); }; phase(); $('done').textContent = 'Terminer';
+    $('mFillBox').hidden = !o.design.fills.length; document.querySelector('[data-tool=fill]').hidden = !s.colors.length; document.querySelector('[data-tool=shade]').hidden = !s.shaded; s.onready = () => { setTool('line'); phase(); sfx('tap'); }; s.onplace = () => { phase(); sfx('tap'); }; phase(); $('done').textContent = 'Terminer';
     $('caps').innerHTML = s.colors.map(k => `<button data-c="${k}" style="background:${k}" aria-label="Encre"></button>`).join(''); drawTools(); sfx('drop');
     if (S.tutoTattoo < 2) UI.tutoPanel(`<h2>Tatouer</h2><ol><li>Essuie le <b>savon</b> avec le papier.</li><li>Fais glisser la feuille de <b>stencil</b> sur le repère du client, tourne-la, puis colle-la.</li><li>Choisis ta <b>cartouche</b> et suis le tracé, vitesse <b>dans le vert</b>. L'encre ne s'efface pas !</li></ol><p><b>Au doigt :</b> l'aiguille apparaît au-dessus et pique après un court instant, le temps de viser. <b>Au Pencil :</b> elle pique au contact, et plus tu le couches, plus le trait s'élargit.</p><p>Lève la main si la douleur monte. Trempe l'aiguille quand le <b>godet</b> est vide. Deux doigts : zoomer, déplacer, tourner.</p>`, () => { S.tutoTattoo = 2; save(); });
   }));
@@ -321,7 +321,7 @@ function updateShop(dt) {
 }
 function updateTattooHud() {
   const s = G.session, pc = v => `${Math.round(v * 100)} %`, put = (id, v) => { if ($(id).textContent !== v) $(id).textContent = v; };
-  put('mPrec', s.st.n ? pc(s.precision) : '–'); if ((hudT = !hudT)) { put('mCov', pc(s.cover)); put('mFill', pc(s.fillCover)); } $('mPain').style.width = `${Math.round(s.pain * 100)}%`; $('mPain').parentElement.classList.toggle('hot', s.pain > 0.7);
+  put('mPrec', s.st.n ? pc(s.precision) : '–'); if ((hudT = !hudT)) { put('mCov', pc(s.cover || 0)); put('mFill', pc(s.fillCover)); } $('mPain').style.width = `${Math.round(s.pain * 100)}%`; $('mPain').parentElement.classList.toggle('hot', s.pain > 0.7);
   const c = s.cfg(), hi = s.hi, max = hi * 1.7; $('gOk').style.left = `${(c.lo / max) * 100}%`; $('gOk').style.width = `${((hi - c.lo) / max) * 100}%`; $('gNow').style.left = `${Math.min(98, (s.down ? s.speed / max : 0) * 100)}%`;
   $('wellBar').style.height = `${s.well * 100}%`; $('well').classList.toggle('low', s.well < 0.2);
   document.querySelector('#gauge .track').style.visibility = s.tool === 'wipe' || s.phase !== 'ink' ? 'hidden' : '';

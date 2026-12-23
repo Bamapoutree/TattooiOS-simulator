@@ -17,7 +17,7 @@ let spawnT = 3, walkT = 0;
 export const hooks = { lost: () => {}, staffDone: () => {} };
 
 /** Endroit et angle précis demandés, dans la zone de peau. */
-const aim = k => { const d = 480 - 570 * k, s = () => (Math.random() * 2 - 1) * Math.max(24, d); return { x: s(), y: s(), rot: (Math.random() * 2 - 1) * 0.38 }; };
+const aim = k => { const d = Math.max(12, 480 - 1.3 * (500 * k + 14)), s = () => (Math.random() * 2 - 1) * d; return { x: s(), y: s(), rot: (Math.random() * 2 - 1) * (k > 0.7 ? 0.2 : 0.36) }; };
 const REDO = ['Je viens pour la retouche promise.', 'On rattrape le tatouage de l\'autre jour ?'];
 function redoOrder(r) { const design = DESIGNS.find(d => d.id === r.design), size = SIZES.find(s => s.id === r.size), spot = SPOTS.find(s => s.id === r.spot); return { design, size, spot, at: pick(spot.at), place: aim(size.k), exig: 1, wealth: 1, tol: 0.9, price: 0, redo: true, phrase: pick(REDO) }; }
 function newOrder(reg, rec, man) {

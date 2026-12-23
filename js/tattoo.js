@@ -24,9 +24,9 @@ let limb, pick, pivot, rig, tilt, ring, texture, skinMat, table, rag, built = ''
 
 function initScene() {
   L = { out: layer(), base: layer(), guide: layer(), sheet: layer(), stencil: layer(), red: layer(), shade: layer(), color: layer(), line: layer(), puddle: layer() };
-  tScene.background = new THREE.Color('#1c2a2d'); tScene.add(new THREE.HemisphereLight('#fff1dd', '#6a4a40', 0.55));
+  tScene.background = new THREE.Color('#17121f'); tScene.add(new THREE.HemisphereLight('#fff1dd', '#6a4a40', 0.55));
   const k = new THREE.SpotLight('#ffe9c9', 54, 14, 0.5, 0.7, 1.7); k.position.set(-2.6, 4.6, -1.2); k.castShadow = true; k.shadow.mapSize.set(2048, 2048); k.shadow.radius = 5; k.shadow.bias = -0.0006; k.shadow.normalBias = 0.012; k.shadow.camera.near = 1; tScene.add(k, k.target);
-  const f = new THREE.DirectionalLight('#9fd0dc', 0.5); f.position.set(3, 2, 2.5); tScene.add(f);
+  const f = new THREE.DirectionalLight('#b48aff', 0.75); f.position.set(3, 2, 2.5); tScene.add(f);
   texture = new THREE.CanvasTexture(L.out.canvas); texture.colorSpace = THREE.SRGBColorSpace; texture.generateMipmaps = false; texture.minFilter = THREE.LinearFilter; texture.anisotropy = 4;
   skinMat = new THREE.MeshPhysicalMaterial({ map: texture, roughness: 0.52, normalMap: skinNormal(), normalScale: new THREE.Vector2(0.32, 0.32), sheen: 0.35, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ff9a7a') });
   pivot = group(tScene); rig = group(tScene); tilt = group(rig); tilt.rotation.set(0.42, 0, -0.62);
@@ -42,7 +42,7 @@ function dress(b, rest) {
   const t = table = group(tScene, 0, -R, 0), y = -Math.min(R, 0.9) * 0.62 + (R > 1 ? -0.25 : 0), leather = M.leather(CHAIRS[S.style.chair].c), arm = rest === 'bras', film = flat(arm ? '#3d2f52' : '#2c2a35', { roughness: 0.55 });
   if (arm) { box(t, 7.5, 0.42, 1.75, leather, 0, y - 0.23, 0, 0.16); for (const s of [-1, 1]) { const q = cyl(t, 0.02, 0.02, 7.2, flat('#0f0d13'), 0, y - 0.10, 0.80 * s, 10); q.rotation.z = Math.PI / 2; for (let i = -8; i <= 8; i++) ball(t, 0.045, M.brass(), i * 0.42, y - 0.24, 0.875 * s, 14); } cyl(t, 0.16, 0.16, 2, M.steel(), 0, y - 1.4, 0); box(t, 1.9, 0.012, 1.62, film, 0.1, y - 0.012, 0, 0.004); }
   else { for (const x of [-3.2, 0, 3.2]) box(t, 3.17, 0.5, 3.6, leather, x, y - 0.27, 0, 0.14); for (const s of [-1, 1]) for (let i = -10; i <= 10; i++) ball(t, 0.05, M.brass(), i * 0.45, y - 0.28, 1.8 * s, 14); box(t, 2.5, 0.012, 3.55, film, 0.1, y - 0.012, 0, 0.004); }
-  const fl = box(t, 26, 0.1, 18, M.planks('#3a2a26'), 0, y - 2.6, 0, 0); fl.userData.up = 1;
+  const fl = box(t, 26, 0.1, 18, M.checker('#a59b9c', '#211d29'), 0, y - 2.6, 0, 0); fl.userData.up = 1;
   // desserte : ce qui sert vraiment pendant la séance
   const p = group(t, arm ? -1.7 : -2.0, y - 0.35, arm ? -1.75 : -2.75, 0.12), k = 9; box(p, 3.4, 0.05, 1.5, M.steel(), 0, 0, 0, 0.02); for (const s of [-1, 1]) { box(p, 3.4, 0.12, 0.03, M.steel(), 0, 0.05, 0.75 * s, 0.01); box(p, 0.03, 0.12, 1.5, M.steel(), 1.7 * s, 0.05, 0, 0.01); } const s = group(p, 0, 0.03, 0); s.scale.setScalar(k);
   ['#17151f', '#c8262f', '#e8ae17', '#2b5fb8', '#2f8f4e'].forEach((c, i) => { I.inkBottle(s, c, -0.15 + i * 0.045, 0, -0.045); I.cap(s, c, -0.14 + i * 0.032, 0, 0.03); }); I.towels(s, 0.135, 0, -0.02); I.spray(s, 0.07, 0, -0.03); I.cartridge(s, false, 0.03, 0.012, 0.05).rotation.set(0, 0.4, Math.PI / 2); I.cartridge(s, true, 0.05, 0.012, 0.03).rotation.set(0, 0.2, Math.PI / 2); bake(t);
@@ -80,20 +80,20 @@ export class Session {
     for (const k in L) L[k].clearRect(0, 0, 1000, 1000);
     skinBase(skinHex); this.dirty = [0, 0, 1000, 1000]; dress(b, order.spot.rest);
     if (limb) pivot.remove(limb); limb = new THREE.Mesh(b.g, skinMat); limb.position.y = b.R; limb.castShadow = limb.receiveShadow = true; pivot.add(limb); pick = new THREE.Mesh(b.q, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); pick.position.y = b.R; pick.visible = false; if (pivot.userData.pick) pivot.remove(pivot.userData.pick); pivot.userData.pick = pick; pivot.add(pick);
-    const s = Math.random() < 0.5 ? -1 : 1; this.sheet = prep ? { x: clamp(order.place.x - s * 190, -210, 210), y: order.place.y > 0 ? -90 : 90, rot: order.place.rot + s * 0.45 } : { ...order.place };
+    const s = Math.random() < 0.5 ? -1 : 1; this.sheet = prep ? { x: clamp(order.place.x - s * 190, -140, 140), y: order.place.y > 0 ? -70 : 70, rot: order.place.rot + s * 0.45 } : { ...order.place };
     if (prep) this.foam(); else this.settle(); this.compose(); this.home(); this.zoom = this.goal.zoom; this.update(0);
   }
   /** Revient au cadrage confortable. */
-  home() { const p = this.phase === 'ink' ? this.sheet : { x: 0, y: 0 }; this.goal = { zoom: this.phase === 'ink' ? clamp(0.86 / this.order.size.k, 0.9, 1.7) : 1, cx: 0.5 + p.x / 1000, cy: 0.5 + p.y / 1000, yaw: 0 }; }
+  home() { const p = this.phase === 'ink' ? this.sheet : { x: 0, y: 0 }; this.goal = { zoom: this.phase === 'ink' ? clamp(0.74 / this.order.size.k, 0.8, 1.6) : 0.6, cx: 0.5 + p.x / 1000, cy: 0.5 + p.y / 1000, yaw: 0 }; }
 
   /** Fait glisser ou tourner la feuille de stencil. */
-  slide(dx, dy, rot = 0) { const s = this.sheet; s.x = clamp(s.x + dx, -330, 330); s.y = clamp(s.y + dy, -330, 330); s.rot += rot; this.drawSheet(); }
+  slide(dx, dy, rot = 0) { const s = this.sheet; const m = Math.max(60, 490 - 560 * this.order.size.k); s.x = clamp(s.x + dx, -m, m); s.y = clamp(s.y + dy, -m, m); s.rot += rot; this.drawSheet(); }
   /** Repère au feutre laissé par le client, puis feuille de stencil par-dessus. */
   drawSheet() {
     const g = L.guide, c = L.sheet, k = this.order.size.k, h = 500 * k + 14, o = this.order.place, light = parseInt(this.skin.slice(1, 3), 16) < 150; g.clearRect(0, 0, 1000, 1000); c.clearRect(0, 0, 1000, 1000);
     g.save(); g.translate(500 + o.x, 500 + o.y); g.rotate(o.rot); g.strokeStyle = light ? '#ffe9b0' : '#8c1f3a'; g.lineCap = 'round'; g.lineWidth = 5; g.setLineDash([16, 14]); g.beginPath(); g.roundRect(-h, -h, h * 2, h * 2, 40); g.stroke(); g.setLineDash([]); g.lineWidth = 7; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.beginPath(); g.moveTo(a * h, b * (h - 60)); g.lineTo(a * h, b * h); g.lineTo(a * (h - 60), b * h); g.stroke(); } g.beginPath(); g.moveTo(-24, -h + 40); g.lineTo(0, -h + 12); g.lineTo(24, -h + 40); g.stroke(); g.restore();
     c.save(); c.translate(500 + this.sheet.x, 500 + this.sheet.y); c.rotate(this.sheet.rot); c.shadowColor = '#0008'; c.shadowBlur = 26; c.shadowOffsetY = 12; c.fillStyle = 'rgba(226,218,240,.72)'; c.beginPath(); c.roundRect(-h, -h, h * 2, h * 2, 8); c.fill(); c.shadowColor = 'transparent'; c.strokeStyle = '#ffffff90'; c.lineWidth = 3; c.stroke(); c.fillStyle = '#6a4fb0'; c.beginPath(); c.moveTo(-20, -h + 34); c.lineTo(0, -h + 10); c.lineTo(20, -h + 34); c.fill();
-    c.scale(k, k); c.translate(-500, -500); c.lineCap = c.lineJoin = 'round'; c.strokeStyle = '#5b3fb0'; c.lineWidth = 5; for (const l of geometry(this.order.design).lines) { c.beginPath(); tracePts(c, l); c.stroke(); } c.restore(); this.dirty = [0, 0, 1000, 1000];
+    c.scale(k, k); c.translate(-500, -500); c.lineCap = c.lineJoin = 'round'; c.strokeStyle = '#5b3fb0'; c.lineWidth = 5; for (const l of geometry(this.order.design).lines) { c.beginPath(); tracePts(c, l); c.stroke(); } c.restore(); for (const q of [c, g]) { q.clearRect(0, 0, 1000, 5); q.clearRect(0, 995, 1000, 5); q.clearRect(0, 0, 5, 1000); q.clearRect(995, 0, 5, 1000); } this.dirty = [0, 0, 1000, 1000];
   }
   /** Écart entre la feuille et la demande : 1 si c'est au bon endroit. */
   get placing() { const s = this.sheet, o = this.order.place; let r = s.rot - o.rot; r = Math.abs(Math.atan2(Math.sin(r), Math.cos(r))); return clamp(1.1 - Math.hypot(s.x - o.x, s.y - o.y) / 150) * clamp(1.12 - r / 0.7); }
@@ -147,7 +147,7 @@ export class Session {
     return { x: hit.uv.x * 1000, y: (1 - hit.uv.y) * 1000, w: hit.point };
   }
   pan(dx, dy) { const c = Math.cos(this.yaw), s = Math.sin(this.yaw); this.goal.cx = clamp(this.goal.cx + dx * c + dy * s, 0.1, 0.9); this.goal.cy = clamp(this.goal.cy - dx * s + dy * c, 0.1, 0.9); }
-  setZoom(z) { this.goal.zoom = clamp(z, 0.8, 3.4); }
+  setZoom(z) { this.goal.zoom = clamp(z, 0.5, 3.4); }
   turn(a) { this.goal.yaw += a; }
 
   /** Trempe l'aiguille dans le godet. */
