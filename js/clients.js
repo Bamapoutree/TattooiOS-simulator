@@ -24,7 +24,7 @@ function newOrder(reg, rec) {
 }
 /** Chance que le client accepte ce prix. */
 export function accepts(c, price) {
-  const max = c.order.price * c.order.wealth * (1 + S.rep / 900 + (S.gear.affiches ? 0.08 : 0) + S.skills.charme * 0.04); return clamp(1 - (price / max - 0.98) * 4.5);
+  const max = c.order.price * c.order.wealth * (0.94 + S.rep / 550 + (S.gear.affiches ? 0.08 : 0) + S.skills.charme * 0.04); return clamp(1 - (price / max - 0.98) * 4.5);
 }
 const at = s => clients.find(c => c.slot === s);
 export const atCounter = () => clients.find(c => c.state === 'counter');
@@ -58,7 +58,7 @@ export function judge(c, r, price) {
   const o = c.order, want = [0.6, 0.74, 0.84][o.exig], deal = clamp(1 - price / o.price, -0.3, 0.3), sat = clamp(0.6 + (r.total - want) * 1.7 + deal * 0.35 + (c.patience - 0.5) * 0.1), reg = c.reg; let news = '';
   if (sat > 0.62) {
     if (reg) { reg.visits++; reg.sat = (reg.sat + sat) / 2; reg.done.push(o.design.id); reg.last = S.day; news = `${c.name} reviendra.`; }
-    else if (Math.random() < 0.3 + sat * 0.5) { S.regulars.unshift({ look: { ...c.p.look, ink: [o.design.id, 'foreL'] }, name: c.name, style: o.design.style, visits: 1, sat, done: [o.design.id], last: S.day }); S.regulars.length = Math.min(S.regulars.length, 24); news = `${c.name} devient un visage familier.`; }
+    else if (Math.random() < sat * 0.42) { S.regulars.unshift({ look: { ...c.p.look, ink: [o.design.id, 'foreL'] }, name: c.name, style: o.design.style, visits: 1, sat, done: [o.design.id], last: S.day }); S.regulars.length = Math.min(S.regulars.length, 24); news = `${c.name} devient un visage familier.`; }
     if (sat > 0.8) { S.buzz = Math.min(6, S.buzz + 1); news = `${c.name} parle de toi autour de soi.`; }
   } else if (reg && sat < 0.4) { S.regulars.splice(S.regulars.indexOf(reg), 1); news = `${c.name} ne reviendra plus.`; }
   return { sat, news };
@@ -119,18 +119,21 @@ function step(c, dt) {
   c.p.update(dt);
 }
 
+/** Le temps passé à tatouer compte aussi pour ceux qui attendent. */
+export function elapse(sec) { for (const c of clients) if (c.state === 'counter' || c.state === 'seat') c.patience -= sec * drain(c) * 0.75; for (const s of staff) if (s.job?.state === 'chair') s.time += sec / (22 + s.job.order.design.diff * 6); }
+const drain = c => (c.state === 'counter' ? 1 : 0.6) * (c.reg ? 0.7 : 1) / (S.gear.plante ? 170 : 115);
 export function updateClients(dt, open) {
   walkT -= dt;
   if (walkT <= 0 && walkers.length < 4) { spawn(true); walkT = 4 + Math.random() * 9; }
   if (open) {
     spawnT -= dt * (S.gear.neon ? 1.3 : 1) * (1 + S.room * 0.35 + S.buzz * 0.05);
-    if (spawnT <= 0) { spawnT = (30 - S.rep * 0.16) * (0.6 + Math.random() * 0.8); if ([0, 1, 2].some(i => !at('seat' + i))) spawn(false); }
+    if (spawnT <= 0) { spawnT = (33 - S.rep * 0.18) * (0.6 + Math.random() * 0.8); if ([0, 1, 2].some(i => !at('seat' + i))) spawn(false); }
   }
   if (!at('counter')) { const c = clients.filter(q => q.state === 'seat').sort((a, b) => a.patience - b.patience)[0]; if (c) toCounter(c); }
   for (const c of [...clients]) {
     step(c, dt); if (c.state === 'seat') c.sit = (c.sit ?? 0) + dt;
     if (c.state === 'counter' || c.state === 'seat') {
-      c.patience -= dt / (S.gear.plante ? 170 : 115) * (c.state === 'counter' ? 1 : 0.6) * (c.reg ? 0.7 : 1);
+      c.patience -= dt * drain(c);
       if (c.patience <= 0) { addRep(-3); S.today.lost++; hooks.lost(c); leave(c, false); }
     }
     if (c.state === 'gone') remove(clients, c);

@@ -1,5 +1,5 @@
 // Hors ligne : réseau d'abord (pour recevoir les mises à jour), cache en secours.
-const CACHE = 'point-dencre-2';
+const CACHE = 'point-dencre-3';
 const FILES = ['./', 'css/style.css', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'assets/people.json', 'assets/people.bin',
   ...['main', 'world', 'people', 'clients', 'tattoo', 'designs', 'state', 'ui', 'audio', 'kit', 'items', 'icons', 'textures', 'post'].map(f => `js/${f}.js`),
   ...['three.module', 'three.core', 'RoomEnvironment', 'RoundedBoxGeometry'].map(f => `vendor/${f}.js`)];
