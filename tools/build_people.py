@@ -28,13 +28,13 @@ def glove(p):
     arm = cone(p, (.168, .058, .050), (.42, .075, .185), .0215, .036); d = np.where(u > .118, d + .004, d - .0012); return smin(smax(d, u - .118, .003), arm, .001)
 def glove_part(p): return ((p - V(.100, .060, .016)) @ (V(.068, -.002, .034) / .076) > .1185).astype(np.uint8)
 
-LIMBS = ('avant-bras', 'epaule', 'mollet', 'dos', 'cotes')
+LIMBS = ('avant-bras', 'epaule', 'mollet', 'dos', 'cotes', 'biceps', 'main', 'cuisse', 'cheville', 'torse')
 
 def job(a):
     name, kind, g, arg = a; b = Body(g); female = g == 'f'; rigid = True; part = None
     if kind == 'glove': f = lambda p: glove(p / 5) * 5; v, n, t = mesh(f, (-.12, .02, -.26), (2.0, .62, 1.1), .0078, 15000); return name, v, n, t, ambient(f, v, n, (.04, .1, .2)), glove_part(v / 5), None, None, 1.0
     if kind == 'limb':
-        f, R, lo, hi = limb(arg); v, n, t = mesh(f, lo, hi, .016 if arg != 'dos' else .019, 16000); return name, v, n, t, ambient(f, v, n, (.06, .15, .3, .5)), np.zeros(len(v), np.uint8), None, None, R
+        f, R, lo, hi = limb(arg); v, n, t = mesh(f, lo, hi, .016 if arg != 'dos' else .019, 20000); return name, v, n, t, ambient(f, v, n, (.06, .15, .3, .5)), np.zeros(len(v), np.uint8), None, None, R
     if kind in ('top', 'bottom', 'shoes', 'arms', 'bust', 'shins'):
         rigid = False
         if kind == 'top': f, part, (lo, hi) = top(b, arg); h, tris = .0032, 12500; ao = lambda p: np.minimum(np.minimum(f(p), b.leg(p)), b.neck(p))

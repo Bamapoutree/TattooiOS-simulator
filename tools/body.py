@@ -146,9 +146,14 @@ def limb(name):
     if name == 'mollet': f = lambda p: smin(b.leg(p), smin(ell(mirror(p) - V(b.an[0], 0, b.an[2]), (0, .035, .06), (.036, .034, .115)), sphere(mirror(p) - V(b.an[0], 0, b.an[2]), (0, .035, -.012), .032), .03), .03); X = V(0, -1, 0); o = b.kn + (b.an - b.kn) * .34; out = V(.55, 0, -.85); k = .088; ext = (-3.2, 4.2)
     if name == 'dos': f = lambda p: b.skin(p); X = V(1, 0, 0); o = V(0, 1.30, -.02); out = V(0, 0, -1); k = .20; ext = (-1.7, 1.7)
     if name == 'cotes': f = lambda p: smin(b.low(p), b.neck(p), .03); X = V(0, -1, 0); o = V(.06, 1.17, 0); out = V(.93, 0, .36); k = .165; ext = (-2.4, 2.4)
+    if name == 'biceps': f = lambda p: b.skin(p); X = DIR; o = b.sh + X * b.L1 * .56; out = V(np.cos(A), np.sin(A), .15); k = .080; ext = (-2.6, 3.2)
+    if name == 'main': f = lambda p: smin(b.arm(p), b.hand(p), .010); X = DIR; N = np.cross(DIR, V(0, 0, 1)); out = N if N[0] > 0 else -N; o = b.wr + X * .064; k = .064; ext = (-3.4, 2.6)
+    if name == 'cuisse': f = lambda p: b.low(p); X = V(0, -1, 0); o = b.hip + (b.kn - b.hip) * .48; out = V(.35, 0, 1); k = .118; ext = (-2.3, 3.1)
+    if name == 'cheville': f = lambda p: smin(b.leg(p), smin(smin(ell(mirror(p) - V(b.an[0], 0, b.an[2]), (0, .035, .06), (.036, .034, .115)), sphere(mirror(p) - V(b.an[0], 0, b.an[2]), (0, .035, -.012), .032), .03), sphere(mirror(p) - V(b.an[0], 0, b.an[2]), (.026, .010, 0), .013), .02), .03); X = V(0, -1, 0); o = b.an + V(0, .062, 0); out = V(1, 0, .25); k = .064; ext = (-4.2, 1.5)
+    if name == 'torse': f = lambda p: b.skin(p); X = V(1, 0, 0); o = V(0, 1.30, -.02); out = V(0, 0, 1); k = .19; ext = (-1.8, 1.8)
     Y = out - X * (out @ X); Y /= np.linalg.norm(Y); W = np.cross(X, Y); s = 0.0
     for _ in range(60): s += float(f((o + Y * s)[None])[0]) * -1 if False else 0
     t = np.linspace(0, .3, 1200, dtype=np.float32); c = o + t[:, None] * Y; hit = t[np.argmax(f(c) > 0)]; o = o + Y * hit
     M = np.stack([X, Y, W]).astype(np.float32); g = lambda p: f((p * k) @ M + o).astype(np.float32) / k
-    R = {'dos': 2.4, 'cotes': 1.15}.get(name, float(hit / k)); z = {'dos': 2.6, 'cotes': 1.3}.get(name, 1.15 if name != 'epaule' else 1.6); lo = (ext[0], -min(2.2 * R, 1.9), -z); hi = (ext[1], .35, z)
+    R = {'dos': 2.4, 'cotes': 1.15, 'torse': 2.4, 'main': 1.0}.get(name, float(hit / k)); z = {'dos': 2.6, 'cotes': 1.3, 'torse': 2.6, 'cheville': 3.1, 'cuisse': 1.5}.get(name, 1.15 if name != 'epaule' else 1.6); lo = (ext[0], -min(2.2 * R, 1.9), -z); hi = (ext[1], .35, z)
     return g, R, lo, hi

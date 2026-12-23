@@ -116,23 +116,35 @@ DESIGNS.push(
   { id: 'rosace', name: 'Rosace sacrée', level: 10, price: 520, style: 'geo', lines: [circle(500, 500, 38), ...petals(8, 38, 130, 0.42), circle(500, 500, 140), ...petals(16, 140, 235, 0.18, TAU / 32), circle(500, 500, 245), ...petals(16, 245, 345, 0.14), circle(500, 500, 355), ...Array.from({ length: 16 }, (_, i) => { const a = ((i + 0.5) * TAU) / 16; return circle(500 + Math.cos(a) * 385, 500 + Math.sin(a) * 385, 17); })], fills: [{ d: circle(500, 500, 38), c: '#17151f' }, { d: circle(500, 500, 245), c: O, holes: [circle(500, 500, 140)] }, ...petals(16, 245, 345, 0.14).filter((_, i) => i % 2 === 0).map(d => ({ d, c: '#1a8f8a' }))] },
 );
 /** Styles de tatouage, avec l'épaisseur d'aiguille qui va avec. */
-export const STYLES = { oldschool: { name: 'Old school', w: 4.6 }, fineline: { name: 'Fineline', w: 2.6 }, geo: { name: 'Géométrique', w: 3.1 }, blackwork: { name: 'Blackwork', w: 4.2 }, floral: { name: 'Floral', w: 3.4 } };
+export const STYLES = { oldschool: { name: 'Old school', w: 4.8 }, fineline: { name: 'Fineline', w: 2.6 }, geo: { name: 'Géométrique', w: 3.5 }, blackwork: { name: 'Blackwork', w: 4.6 }, floral: { name: 'Floral', w: 3.6 } };
 const OF = { coeur: 'oldschool', eclair: 'oldschool', etoile: 'geo', fantome: 'fineline', lune: 'fineline', cerises: 'oldschool', champignon: 'oldschool', ancre: 'blackwork', planete: 'fineline', papillon: 'floral', dague: 'oldschool', montagne: 'geo', renard: 'geo', crane: 'blackwork', rose: 'floral', mandala: 'geo' };
 DESIGNS.find(d => d.id === 'crane').fills.push({ d: 'M190 370C220 180 360 120 440 122C330 190 270 280 262 380C240 430 250 520 290 610C200 560 170 470 190 370Z', c: O });
 for (const d of DESIGNS) { d.style ??= OF[d.id]; d.diff = Math.min(5, 1 + Math.floor(d.level / 2)); }
 export const SHADE = 'ombre';
 
+/** Zones du corps. at : [précision, décalage le long du membre, angle autour du membre]. rest : support sous le client. */
 export const SPOTS = [
-  { id: 'avant-bras', name: 'Avant-bras', pain: 1, r: 0.62 },
-  { id: 'mollet', name: 'Mollet', pain: 0.9, r: 0.72 },
-  { id: 'epaule', name: 'Épaule', pain: 1, r: 0.85 },
-  { id: 'dos', name: 'Dos', pain: 1.2, r: 2.2 },
-  { id: 'cotes', name: 'Côtes', pain: 1.6, r: 1.4 },
+  { id: 'avant-bras', name: 'Avant-bras', pain: 1, rest: 'bras', at: [['au milieu', 0, 0], ['vers le poignet', 0.85, 0], ['vers le coude', -0.7, 0.15], ['sur le côté', 0.1, 0.75]] },
+  { id: 'biceps', name: 'Bras', pain: 0.9, rest: 'bras', at: [['au milieu', 0, 0], ['côté biceps', 0.05, 0.6], ['vers le coude', 0.6, 0]] },
+  { id: 'epaule', name: 'Épaule', pain: 1, rest: 'bras', at: [['sur l\'arrondi', 0, 0], ['un peu plus bas', 0.55, 0], ['vers l\'avant', 0.1, 0.5]] },
+  { id: 'main', name: 'Main', pain: 1.5, rest: 'bras', flat: 1, max: 0, at: [['sur le dos de la main', 0, 0], ['vers le poignet', -0.35, 0]] },
+  { id: 'mollet', name: 'Mollet', pain: 0.9, rest: 'lit', at: [['au milieu', 0, 0], ['en bas, vers la cheville', 1.0, 0], ['sur le côté', 0.1, 0.65]] },
+  { id: 'cuisse', name: 'Cuisse', pain: 1.1, rest: 'lit', at: [['au milieu', 0, 0], ['vers le genou', 0.65, 0], ['sur le côté', 0, -0.5]] },
+  { id: 'cheville', name: 'Cheville', pain: 1.4, rest: 'lit', max: 1, at: [['au-dessus de la malléole', 0, 0], ['plus haut', -0.6, 0]] },
+  { id: 'dos', name: 'Dos', pain: 1.2, rest: 'lit', flat: 1, at: [['entre les omoplates', 0, 0], ['sur l\'omoplate gauche', 0.42, 0], ['sur l\'omoplate droite', -0.42, 0], ['en bas du dos', 0, -0.75]] },
+  { id: 'torse', name: 'Torse', pain: 1.4, rest: 'lit', flat: 1, men: 1, at: [['au centre', 0, 0], ['côté cœur', 0.4, 0.05], ['côté droit', -0.4, 0.05]] },
+  { id: 'cotes', name: 'Côtes', pain: 1.6, rest: 'lit', at: [['au milieu', 0, 0], ['vers la hanche', 0.5, 0], ['vers l\'avant', 0, 0.3]] },
 ];
+/** Cartouches : r, demi-largeur du trait en unités de peau. */
+export const NEEDLES = {
+  tracer: [{ id: '3RL', name: 'Fin', r: 2.6 }, { id: '5RL', name: 'Moyen', r: 3.6 }, { id: '9RL', name: 'Épais', r: 4.8 }],
+  remplir: [{ id: '7M', name: 'Petit', r: 10 }, { id: '15M', name: 'Moyen', r: 16 }, { id: '23M', name: 'Large', r: 25 }] };
+/** Aiguille de tracé conseillée pour un style. */
+export const bestNeedle = d => { const w = STYLES[d.style].w; return NEEDLES.tracer.reduce((a, b, i) => (Math.abs(b.r - w) < Math.abs(NEEDLES.tracer[a].r - w) ? i : a), 0); };
 export const SIZES = [
-  { id: 'S', name: 'Petit', k: 0.6, price: 0.8 },
-  { id: 'M', name: 'Moyen', k: 0.78, price: 1 },
-  { id: 'L', name: 'Grand', k: 0.96, price: 1.4 },
+  { id: 'S', name: 'Petit', k: 0.52, price: 0.8 },
+  { id: 'M', name: 'Moyen', k: 0.66, price: 1 },
+  { id: 'L', name: 'Grand', k: 0.8, price: 1.4 },
 ];
 
 const svgPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
