@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Point d'Encre</title>
+<meta name="claude:search" content="Jeu 3D de salon de tatouage à la première personne, en français. On accueille les clients, on fixe les prix, on commande le matériel et on tatoue en suivant un tracé avec une vraie mécanique de précision. Style coloré de simulateur de boutique, pensé pour iPad et Apple Pencil.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Point d'Encre">
+<meta name="theme-color" content="#1f7a78">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="shop" class="hud" hidden>
+  <div id="stats">
+    <div class="pill money"><b id="money"></b></div>
+    <div class="pill"><span id="day"></span><b id="clock"></b></div>
+    <div class="pill lvl"><b id="level"></b><i class="bar"><i id="xp"></i></i></div>
+    <div class="pill" id="rep" aria-label="Réputation"></div>
+  </div>
+  <button id="menu" class="round" aria-label="Menu">≡</button>
+  <div id="goal"></div>
+  <div id="cross"></div>
+  <div id="stick"><i></i></div>
+  <button id="act" hidden></button>
+</div>
+
+<div id="tat" class="hud" hidden>
+  <div id="ref"><img id="refImg" alt=""><div><b id="refName"></b><span id="refInfo"></span></div></div>
+  <div id="meters">
+    <div class="m"><span>Précision</span><b id="mPrec"></b></div>
+    <div class="m"><span>Lignes</span><b id="mCov"></b></div>
+    <div class="m" id="mFillBox"><span>Couleur</span><b id="mFill"></b></div>
+    <div class="m wide"><span>Douleur</span><i class="bar pain"><i id="mPain"></i></i></div>
+  </div>
+  <button id="done">Terminer</button>
+  <div id="gauge"><div class="track"><i id="gOk"></i><i id="gNow"></i></div><span id="gMsg">Vitesse</span></div>
+  <button id="pedal"><b>PÉDALE</b><span>maintenir</span></button>
+  <div id="tools">
+    <div id="caps"></div>
+    <div class="row">
+      <button data-tool="line">Lignes</button><button data-tool="fill">Couleur</button><button data-tool="wipe">Chiffon</button>
+    </div>
+    <div class="row zoom"><button id="zOut" aria-label="Dézoomer">−</button><button id="zIn" aria-label="Zoomer">+</button></div>
+  </div>
+</div>
+
+<div id="panel" hidden><div id="card"></div></div>
+<div id="toast" role="status"></div>
+<div id="fade"></div>
+<div id="boot">Chargement du salon…</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
