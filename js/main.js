@@ -313,6 +313,7 @@ function updateShop(dt) {
     C.updateClients(dt, G.open && S.clock < CLOSE_MIN - 20);
     for (const d of [...G.deliveries]) { d.t -= dt; if (d.t <= 0) { G.deliveries.splice(G.deliveries.indexOf(d), 1); addBox(d.kind); sfx('drop'); toast('Livraison devant la porte !'); } }
   }
+  World.drive(dt);
   const near = Math.hypot(me.x, me.z - 4) < 1.7 || C.clients.some(c => c.state === 'move' && Math.hypot(c.p.root.position.x, c.p.root.position.z - 4) < 1.6);
   doorA += ((near ? 1.45 : 0) - doorA) * Math.min(1, dt * 6); W.door.rotation.y = doorA;
   G.target = paused ? null : findTarget(); $('act').hidden = !G.target; if (G.target && $('act').textContent !== G.target[1]) $('act').textContent = G.target[1];
@@ -349,14 +350,14 @@ function frame(now) {
 }
 function title() {
   G.mode = 'title'; $('shop').hidden = true; drawBubbles(false); save();
-  UI.titlePanel(S.total > 0 || S.day > 1 || S.today.spent > 0, { play: begin, fresh: () => { for (const b of G.boxes) scene.remove(b.m); if (G.carry) cam.remove(G.carry.m); G.boxes = []; G.deliveries = []; G.carry = null; G.open = false; World.setSign(false); C.clearClients(); reset(); refit(); World.updateStock(); begin(); } });
+  UI.titlePanel(S.total > 0 || S.day > 1 || S.today.spent > 0, { play: begin, fresh: () => { for (const b of G.boxes) scene.remove(b.m); if (G.carry) cam.remove(G.carry.m); G.boxes = []; G.deliveries = []; G.carry = null; G.open = false; World.setSign(false); C.clearClients(); reset(); World.setName(); World.updateTray(); refit(); World.updateStock(); begin(); } });
 }
 function begin() {
   G.mode = 'shop'; $('shop').hidden = false;
   if (!S.tutoShop) UI.tutoPanel('<h2>Bienvenue au salon</h2><p>Joystick à gauche pour marcher, glisse à droite pour regarder. Vise un objet puis touche le bouton rouge.</p><p>Prends tes <b>consommables dans la réserve</b> et garnis la <b>desserte</b> près du fauteuil. Ouvre le salon, fixe ton prix au comptoir, puis tatoue.</p><p>Commande sur l\'ordinateur, range les cartons livrés, et place des goodies où tu vois un repère au sol ou au mur.</p>', () => { S.tutoShop = 1; save(); });
 }
 
-load(); World.buildWorld(); drawBasket(); C.syncStaff(); for (const k of S.boxes) addBox(k); resize(); title(); $('boot').remove();
+load(); try { await Promise.all([document.fonts.load('40px "Pirata One"'), document.fonts.ready]); } catch { /* police de secours */ } World.buildWorld(); drawBasket(); C.syncStaff(); for (const k of S.boxes) addBox(k); resize(); title(); $('boot').remove();
 renderer.setAnimationLoop(frame);
 if (location.hash === '#debug') window.game = { computer, post, refit, G, S, C, T, World, me, cam, startTattoo, finishTattoo, take, fillTray, renderer, frame, endDay, UI };
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !location.hostname.includes('claude')) navigator.serviceWorker.register('sw.js').catch(() => {});

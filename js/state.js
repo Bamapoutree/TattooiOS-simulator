@@ -15,10 +15,10 @@ const fresh = () => ({
 });
 
 export const WALLS = [
-  { name: 'Sarcelle', up: '#eadcc2', low: '#24605f', trim: '#a8683a', brick: '#b5654a' }, { name: 'Bordeaux', up: '#e9d9c4', low: '#6b2a2e', trim: '#8a5630', brick: '#8f5a4c' },
-  { name: 'Nuit', up: '#8f9aa8', low: '#26303f', trim: '#b98a3a', brick: '#5f5a62' }, { name: 'Forêt', up: '#dcdcc0', low: '#35503c', trim: '#a8683a', brick: '#b98a5a' }, { name: 'Terre', up: '#e6c7a2', low: '#8a5630', trim: '#5d3a22', brick: '#c07a50' }];
-export const FLOORS = [{ name: 'Chêne', c: '#b07a4a' }, { name: 'Noyer', c: '#6f4a30' }, { name: 'Frêne clair', c: '#cfae82' }, { name: 'Béton ciré', c: '#c9c2b6', kind: 'beton' }];
-export const CHAIRS = [{ name: 'Rouge', c: '#a53a32' }, { name: 'Bleu', c: '#2f5f8a' }, { name: 'Noir', c: '#2a2830' }, { name: 'Crème', c: '#d9c7a4' }, { name: 'Vert', c: '#3c6650' }];
+  { name: 'Crypte', up: '#4a3d63', fg: '#7a68a0', low: '#1f1a28', trim: '#3a2422', brick: '#6a5c6c' }, { name: 'Sang', up: '#6a1c2e', fg: '#a8485a', low: '#221419', trim: '#3a2020', brick: '#6e4a4a' },
+  { name: 'Absinthe', up: '#2a5044', fg: '#5a8f74', low: '#16241f', trim: '#3a2a20', brick: '#5a625a' }, { name: 'Cendre', up: '#8f899a', fg: '#c0bac8', low: '#2c2833', trim: '#1f1a20', brick: '#7a747e' }, { name: 'Minuit', up: '#27345e', fg: '#5568a0', low: '#151a2c', trim: '#2f2622', brick: '#545a70' }];
+export const FLOORS = [{ name: 'Damier', c: '#a59b9c', d: '#211d29', kind: 'damier' }, { name: 'Chêne brûlé', c: '#5a3c2e' }, { name: 'Damier sang', c: '#7a2434', d: '#1d1922', kind: 'damier' }, { name: 'Béton ciré', c: '#8f8a94', kind: 'beton' }];
+export const CHAIRS = [{ name: 'Sang de bœuf', c: '#7a1f2c' }, { name: 'Violet', c: '#4f2f7a' }, { name: 'Noir', c: '#2a2830' }, { name: 'Os', c: '#cfc2a8' }, { name: 'Absinthe', c: '#2f5a48' }];
 /** Locaux : back = mur du fond, posts = postes d'employés possibles. */
 export const ROOMS = [
   { name: 'Petit salon', back: -4, posts: 0, rent: 45, price: 0, level: 1, desc: 'Un seul poste, le tien.' },
@@ -91,7 +91,7 @@ export const SLOTS = [
   { id: 's1', kind: 'sol', name: 'Fond, à droite', x: 2.95, bz: 0.45, ry: 0 }, { id: 's2', kind: 'sol', name: 'Fond, à gauche', x: -1.45, bz: 0.45, ry: 0 }, { id: 's3', kind: 'sol', name: 'Près du canapé', x: -4.5, z: 1.95, ry: Math.PI / 2 },
   { id: 's4', kind: 'sol', name: 'Derrière le comptoir', x: 4.5, z: 2.3, ry: -Math.PI / 2 }, { id: 's5', kind: 'sol', name: 'Vitrine', x: 1.9, z: 3.45, ry: Math.PI },
   { id: 's6', kind: 'sol', name: 'Atelier, à droite', x: 4.5, z: -4.75, ry: -Math.PI / 2, room: 1 }, { id: 's7', kind: 'sol', name: 'Atelier, à gauche', x: -4.5, z: -7.0, ry: Math.PI / 2, room: 1 }, { id: 's8', kind: 'sol', name: 'Studio, à droite', x: 4.5, z: -8.3, ry: -Math.PI / 2, room: 2 },
-  { id: 'm1', kind: 'mur', name: 'Mur du fond', x: -1.2, y: 2.12, bz: 0.02, ry: 0 }, { id: 'm2', kind: 'mur', name: 'Mur du fond, à droite', x: 3.0, y: 2.42, bz: 0.02, ry: 0 }, { id: 'm3', kind: 'mur', name: 'Mur du comptoir', x: 4.97, y: 2.0, z: 0.0, ry: -Math.PI / 2 },
+  { id: 'm1', kind: 'mur', name: 'Mur du fond', x: -1.2, y: 2.12, bz: 0.02, ry: 0 }, { id: 'm2', kind: 'mur', name: 'Mur du fond, à droite', x: 3.0, y: 2.42, bz: 0.02, ry: 0 }, { id: 'm3', kind: 'mur', name: 'Mur du comptoir', x: 4.97, y: 2.0, z: 0.2, ry: -Math.PI / 2 },
   { id: 'm4', kind: 'mur', name: 'Mur du poste', x: -4.97, y: 2.05, z: -2.95, ry: Math.PI / 2 }, { id: 'm5', kind: 'mur', name: 'Atelier, mur gauche', x: -4.97, y: 2.05, z: -5.4, ry: Math.PI / 2, room: 1 },
   { id: 'p1', kind: 'plafond', name: 'Au-dessus de l\'entrée', x: 0.1, y: 3.0, z: 1.35, ry: 0 }, { id: 'p2', kind: 'plafond', name: 'Au-dessus du canapé', x: -2.7, y: 3.0, z: 2.2, ry: 0 }, { id: 'p3', kind: 'plafond', name: 'Au centre', x: 0.6, y: 3.0, z: -1.7, ry: 0 },
   { id: 't1', kind: 'table', name: 'Comptoir', x: 2.5, y: 1.037, z: 2.0, ry: -Math.PI / 2 }, { id: 't2', kind: 'table', name: 'Table basse', x: -2.42, y: 0.43, z: 1.40, ry: 0 }, { id: 't3', kind: 'table', name: 'Étagère du miroir', x: 0.38, y: 1.967, bz: 0.13, ry: 0 },
