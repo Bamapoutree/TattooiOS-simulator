@@ -9,7 +9,7 @@ import { loadPeople } from './people.js';
 import { initIcons, img } from './icons.js';
 import { Post } from './post.js';
 import { thumb } from './designs.js';
-import { S, load, save, reset, PRODUCTS, OPEN_MIN, CLOSE_MIN, earn, addXP, addRep, charges, euro } from './state.js';
+import { S, load, save, reset, PRODUCTS, OPEN_MIN, CLOSE_MIN, earn, addXP, addRep, charges, euro, payFor, progress, challenge, prize } from './state.js';
 import { unlock, sfx, machine } from './audio.js';
 
 const { $, toast } = UI, { scene, colliders, SPOT, W } = World;
@@ -95,7 +95,7 @@ function endDay() {
   G.mode = 'panel'; G.open = false; World.setSign(false); C.clearClients(); S.money -= charges();
   UI.dayPanel(() => {
     S.day++; S.clock = OPEN_MIN; S.buzz = Math.floor(S.buzz * 0.6); S.today = { income: 0, spent: 0, tattoos: 0, stars: 0, lost: 0 };
-    if (S.money < 40 && (!S.stock.aiguilles || !S.stock.noir)) { S.money += 120; toast('Ta tante te dépanne de 120 €.'); }
+    if (S.money < 0 || (S.money < 40 && (!S.stock.aiguilles || !S.stock.noir))) { S.money = Math.max(0, S.money) + 140; toast('Ta tante éponge tes dettes et te prête 140 €.'); } else toast(`Défi du jour : ${challenge().text}. Prime : ${euro(prize())}`);
     save(); Object.assign(me, { x: 0.2, z: 1.9, yaw: 0.35, pitch: -0.06 }); G.mode = 'shop';
   });
 }
@@ -133,11 +133,11 @@ $('done').addEventListener('click', () => {
 });
 function finishTattoo() {
   const s = G.session, c = G.client, r = s.score(), { photo, ink } = s.finish(); G.mode = 'panel';
-  const j = C.judge(c, r, c.price), pay = r.stars > 1 ? c.price : Math.round(c.price * 0.5), tip = Math.round(c.price * [0, 0, 0, 0.05, 0.15, 0.3][r.stars] * (0.5 + j.sat * 0.7) * (S.gear.tapis ? 1.1 : 1));
+  const j = C.judge(c, r, c.price), pay = payFor(r.stars, c.price), tip = Math.round(c.price * [0, 0, 0, 0.05, 0.15, 0.3][r.stars] * (0.5 + j.sat * 0.7) * (S.gear.tapis ? 1.1 : 1));
   sfx(r.stars > 3 ? 'level' : r.stars > 1 ? 'coin' : 'bad');
   UI.resultPanel(c, r, photo.toDataURL('image/jpeg', 0.85), pay, tip, j, () => {
-    earn(pay + tip); addRep([0, -7, -2, 1, 3, 5][r.stars] + (c.order.exig === 2 && r.stars > 3 ? 2 : 0)); S.today.tattoos++; S.today.stars += r.stars; S.total++; S.best[c.order.design.id] = Math.max(S.best[c.order.design.id] ?? 0, r.stars);
-    S.clock = Math.min(CLOSE_MIN, S.clock + 35 + c.order.size.k * 25);
+    earn(pay + tip); addRep([0, -7, -2, 2, 3, 5][r.stars] + (c.order.exig === 2 && r.stars > 3 ? 2 : 0)); S.today.tattoos++; S.today.stars += r.stars; S.total++; S.best[c.order.design.id] = Math.max(S.best[c.order.design.id] ?? 0, r.stars);
+    const spent = 35 + c.order.size.k * 25; S.clock = Math.min(CLOSE_MIN, S.clock + spent); C.elapse(spent / 1.35); const won = progress(r.stars > 3 && 'propre', r.stars > 2 && !s.st.flinches && 'calme', r.stars > 2 && s.fills.length && c.order.design.fills.length && 'couleur', r.prec >= 0.85 && 'trait', r.stars > 4 && 'parfait'); if (won) setTimeout(() => { sfx('level'); toast(`Défi réussi : +${euro(won)}`); }, 2600);
     const small = document.createElement('canvas'); small.width = small.height = 160; small.getContext('2d').drawImage(photo, 0, 0, 160, 160); S.album.unshift({ img: small.toDataURL('image/jpeg', 0.8), who: c.name, stars: r.stars }); S.album.length = Math.min(S.album.length, 18);
     UI.fade(() => {
       $('tat').hidden = true; $('shop').hidden = false; G.session = null; G.client = null; G.mode = 'shop'; c.p.wearTattoo(ink, c.order.spot.id);
@@ -252,7 +252,7 @@ function goal() {
   if (!G.open) return 'Ouvre le salon avec le panneau à droite de la porte';
   if (S.stock.aiguilles < 1 || S.stock.noir < 1) return 'Réserve vide : commande sur l\'ordinateur';
   if (c && !C.chairBusy()) return `${c.name} attend au comptoir`;
-  return S.total < 1 ? 'Un client va bientôt arriver' : '';
+  return S.total < 1 ? 'Un client va bientôt arriver' : S.chal.day === S.day && S.chal.done ? '' : `Défi : ${challenge().text} (${S.chal.day === S.day ? S.chal.n : 0}/${challenge().n})`;
 }
 
 /* ---------- Bulles d'attente ---------- */

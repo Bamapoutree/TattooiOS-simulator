@@ -1,6 +1,6 @@
 // Outils, consommables et petit mobilier. Utilisés dans le salon, sur la table de travail et pour les icônes.
 import * as THREE from 'three';
-import { M, flat, box, cyl, ball, torus, lathe, tube, plane, group, art, memoMat, FONT } from './kit.js';
+import { M, flat, box, cyl, ball, torus, lathe, tube, plane, group, art, memoMat, FONT, detail } from './kit.js';
 import { DESIGNS, drawDesign } from './designs.js';
 import { wrap, normalFrom } from './textures.js';
 
@@ -24,7 +24,7 @@ export function inkBottle(p, color, x = 0, y = 0, z = 0, k = 1) {
     c.fillStyle = '#f7f1e2'; c.fillRect(0, 0, w, h); c.fillStyle = color; c.fillRect(0, 0, w, 20); c.fillRect(0, h - 34, w, 34); c.fillStyle = '#d2a24c'; c.fillRect(0, 22, w, 4); c.fillRect(0, h - 40, w, 4); const m = w / 2; c.fillStyle = color; drop(c, m, 62, 19); c.fillStyle = '#fff9'; c.beginPath(); c.ellipse(m - 7, 66, 4, 8, 0.4, 0, 7); c.fill();
     const t = (INKS[color] ?? 'ENCRE').split(' '); text(c, t[0], m, 112, 42, '#1f1b26'); text(c, t[1] ?? '', m, 146, 25, '#6a5f52'); text(c, '30 ml', m, h - 16, 21, '#fff'); lines(c, m + 150, 48, 9, 120); barcode(c, m - 270, 52, 104, 56); text(c, 'STÉRILE', m - 218, 128, 20, '#6a5f52');
   }), 0, 0, 0, 48);
-  const w = M.white(); lathe(g, [[0.0128, 0.0885], [0.0150, 0.0888], [0.0152, 0.0995], [0.0140, 0.1010], [0.0075, 0.1045], [0.0055, 0.112], [0.0036, 0.128], [0.0030, 0.1305], [0, 0.1310]], w, 0, 0, 0, 32); for (let i = 0; i < 18; i++) { const a = i * 0.349; box(g, 0.0012, 0.0092, 0.0012, w, Math.cos(a) * 0.0152, 0.0942, Math.sin(a) * 0.0152, 0); } const tip = lathe(g, [[0.0044, 0.1235], [0.0046, 0.124], [0.0040, 0.1335], [0, 0.1345]], ink, 0, 0, 0, 20); tip.castShadow = false; return g;
+  const w = M.white(); lathe(g, [[0.0128, 0.0885], [0.0150, 0.0888], [0.0152, 0.0995], [0.0140, 0.1010], [0.0075, 0.1045], [0.0055, 0.112], [0.0036, 0.128], [0.0030, 0.1305], [0, 0.1310]], w, 0, 0, 0, 32); if (detail.k > 0.9) for (let i = 0; i < 18; i++) { const a = i * 0.349; box(g, 0.0012, 0.0092, 0.0012, w, Math.cos(a) * 0.0152, 0.0942, Math.sin(a) * 0.0152, 0); } const tip = lathe(g, [[0.0044, 0.1235], [0.0046, 0.124], [0.0040, 0.1335], [0, 0.1345]], ink, 0, 0, 0, 20); tip.castShadow = false; return g;
 }
 export function needleBox(p, x = 0, y = 0, z = 0) {
   const g = group(p, x, y, z), W = 0.13, H = 0.098, D = 0.075; box(g, W, H, D, flat('#f3efe5', { roughness: 0.6 }), 0, H / 2, 0, 0.0015);
@@ -46,7 +46,7 @@ export function cream(p, x = 0, y = 0, z = 0, open = false) {
   const g = group(p, x, y, z), al = flat('#e3e6e8', { metalness: 0.85, roughness: 0.3 }), w = flat('#fbf7ee', { roughness: 0.35 });
   lathe(g, [[0, 0], [0.034, 0], [0.0365, 0.0025], [0.037, 0.005], [0.037, 0.033], [0.0350, 0.0350], [0.0340, 0.0400], [0.0325, 0.0400], [0.0322, 0.031]], w, 0, 0, 0, 48);
   lathe(g, [[0.0373, 0.0055], [0.0373, 0.032]], wrapLabel('crm', 1024, 118, (c, W, h) => { c.fillStyle = '#2f8a66'; c.fillRect(0, 0, W, h); c.fillStyle = '#f7f1e3'; c.fillRect(W / 2 - 190, 0, 380, h); c.fillStyle = '#d2a24c'; c.fillRect(W / 2 - 196, 0, 6, h); c.fillRect(W / 2 + 190, 0, 6, h); text(c, 'APRÈS-TATOO', W / 2, 42, 47, '#22634a'); text(c, 'crème cicatrisante, 50 ml', W / 2, 88, 26, '#6a5f52'); lines(c, W / 2 + 250, 20, 9, 160, '#fffa'); barcode(c, W / 2 - 440, 24, 150, 68, 2); }), 0, 0, 0, 56);
-  const lid = group(g, 0, 0.0352, 0); lathe(lid, [[0.0372, 0], [0.0380, 0.001], [0.0380, 0.0125], [0.0366, 0.0145], [0.0345, 0.0148], [0.0335, 0.0140], [0, 0.0140]], al, 0, 0, 0, 56); for (let i = 0; i < 44; i++) { const a = i * 0.1428; box(lid, 0.0016, 0.0095, 0.0016, al, Math.cos(a) * 0.038, 0.0065, Math.sin(a) * 0.038, 0); }
+  const lid = group(g, 0, 0.0352, 0); lathe(lid, [[0.0372, 0], [0.0380, 0.001], [0.0380, 0.0125], [0.0366, 0.0145], [0.0345, 0.0148], [0.0335, 0.0140], [0, 0.0140]], al, 0, 0, 0, 56); if (detail.k > 0.9) for (let i = 0; i < 44; i++) { const a = i * 0.1428; box(lid, 0.0016, 0.0095, 0.0016, al, Math.cos(a) * 0.038, 0.0065, Math.sin(a) * 0.038, 0); }
   const tp = cyl(lid, 0.0332, 0.0332, 0.0004, label('crmt', 256, 256, (c, a) => { c.fillStyle = '#2f8a66'; c.fillRect(0, 0, a, a); c.strokeStyle = '#d2a24c'; c.lineWidth = 7; c.beginPath(); c.arc(128, 128, 112, 0, 7); c.stroke(); c.fillStyle = '#f7f1e3'; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(128, 190); c.bezierCurveTo(128 + s * 90, 170, 128 + s * 86, 90, 128 + s * 56, 62); c.bezierCurveTo(128 + s * 18, 90, 128, 130, 128, 190); c.fill(); } }), 0, 0.0143, 0, 48); tp.rotation.y = Math.PI / 2;
   if (open) { lid.position.set(0.052, 0.0365, 0.004); lid.rotation.z = -1.22; const c = flat('#f4faf3', { roughness: 0.28 }); lathe(g, [[0.0322, 0.0345], [0.026, 0.0368], [0.019, 0.0352], [0.012, 0.0395], [0.005, 0.0425], [0, 0.0485]], c, 0, 0, 0, 40); tube(g, Array.from({ length: 34 }, (_, i) => { const a = i * 0.42, r = 0.027 * (1 - i / 36); return [Math.cos(a) * r, 0.0362 + i * 0.00030, Math.sin(a) * r]; }), 0.0024, c, false, 120); } return g;
 }

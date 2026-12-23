@@ -25,14 +25,16 @@ export const M = {
   glass: () => memoMat('glass', () => new THREE.MeshPhysicalMaterial({ color: '#e6f5f7', transparent: true, opacity: 0.13, roughness: 0.03, metalness: 0, depthWrite: false, envMapIntensity: 1.8 })),
 };
 
+/** Finesse des formes rondes : 1 en gros plan, moins pour les stocks répétés sur les étagères. */
+export const detail = { k: 1 }; const seg_ = s => Math.max(12, Math.round(s * detail.k));
 const geo = new Map(); const G = (k, f) => { if (!geo.has(k)) geo.set(k, f()); return geo.get(k); };
 function put(g, m, p, x, y, z) { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; p.add(o); return o; }
 export const box = (p, w, h, d, m, x = 0, y = 0, z = 0, r = 0.01) => put(G(`b${w},${h},${d},${r}`, () => (r ? new RoundedBoxGeometry(w, h, d, r > 0.03 ? 5 : r > 0.012 ? 3 : 1, Math.min(r, w / 2.01, h / 2.01, d / 2.01)) : new THREE.BoxGeometry(w, h, d))), m, p, x, y, z);
-export const cyl = (p, r0, r1, h, m, x = 0, y = 0, z = 0, s = 32) => put(G(`c${r0},${r1},${h},${s}`, () => new THREE.CylinderGeometry(r0, r1, h, s)), m, p, x, y, z);
-export const ball = (p, r, m, x = 0, y = 0, z = 0, s = 28) => put(G(`s${r},${s}`, () => new THREE.SphereGeometry(r, s, (s * 0.7) | 0)), m, p, x, y, z);
+export const cyl = (p, r0, r1, h, m, x = 0, y = 0, z = 0, s = seg_(32)) => put(G(`c${r0},${r1},${h},${s}`, () => new THREE.CylinderGeometry(r0, r1, h, s)), m, p, x, y, z);
+export const ball = (p, r, m, x = 0, y = 0, z = 0, s = seg_(28)) => put(G(`s${r},${s}`, () => new THREE.SphereGeometry(r, s, (s * 0.7) | 0)), m, p, x, y, z);
 export const torus = (p, r, t, m, x = 0, y = 0, z = 0, arc = Math.PI * 2) => put(G(`t${r},${t},${arc}`, () => new THREE.TorusGeometry(r, t, 14, 56, arc)), m, p, x, y, z);
 /** Objet tourné : profil [[rayon, hauteur], ...] */
-export const lathe = (p, prof, m, x = 0, y = 0, z = 0, s = 40) => put(G('l' + JSON.stringify(prof) + s, () => new THREE.LatheGeometry(prof.map(q => new THREE.Vector2(q[0], q[1])), s)), m, p, x, y, z);
+export const lathe = (p, prof, m, x = 0, y = 0, z = 0, n = 40, s = seg_(n)) => put(G('l' + JSON.stringify(prof) + s, () => new THREE.LatheGeometry(prof.map(q => new THREE.Vector2(q[0], q[1])), s)), m, p, x, y, z);
 export const tube = (p, pts, r, m, close = false, seg = 40) => put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(q => new THREE.Vector3(...q)), close), seg, r, 10, close), m, p, 0, 0, 0);
 export const plane = (p, w, h, m, x = 0, y = 0, z = 0, ry = 0) => { const o = put(G(`p${w},${h}`, () => new THREE.PlaneGeometry(w, h)), m, p, x, y, z); o.rotation.y = ry; o.castShadow = false; return o; };
 export const group = (p, x = 0, y = 0, z = 0, ry = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; p?.add(g); return g; };

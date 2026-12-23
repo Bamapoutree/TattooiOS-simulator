@@ -14,6 +14,22 @@ const TOPK = ['tee', 'tee', 'tank', 'hoodie', 'jacket', 'shirt'];
 const pick = a => a[(Math.random() * a.length) | 0];
 
 let data, geos = {};
+/** Ajoute après les triangles d'origine une version allégée, pour les ombres et les personnages éloignés. */
+function addLod(g, cell) {
+  const P = g.attributes.position, N = g.attributes.normal, I = g.index.array, rep = new Uint16Array(P.count), map = new Map(), keys = [], A = g.attributes.aPart, out = [];
+  for (let i = 0; i < P.count; i++) { // une cellule par orientation : les deux faces d'un tissu ne se mélangent pas
+    const k = `${Math.round(P.getX(i) / cell)},${Math.round(P.getY(i) / cell)},${Math.round(P.getZ(i) / cell)},${N.getX(i) > 0 ? 1 : 0}${N.getZ(i) > 0 ? 1 : 0}`; keys[i] = k; if (!map.has(k) || A.getY(i) > A.getY(map.get(k))) map.set(k, i);
+  }
+  for (let i = 0; i < P.count; i++) rep[i] = map.get(keys[i]);
+  for (let i = 0; i < I.length; i += 3) { const a = rep[I[i]], b = rep[I[i + 1]], c = rep[I[i + 2]]; if (a !== b && b !== c && a !== c) out.push(a, b, c); }
+  const all = new Uint16Array(I.length + out.length); all.set(I); all.set(out, I.length); g.setIndex(new THREE.BufferAttribute(all, 1)); g.userData.full = I.length; g.userData.low = out.length;
+}
+const camP = new THREE.Vector3(), objP = new THREE.Vector3();
+function useLod(m) {
+  const near = g => g.setDrawRange(0, g.userData.full), far = g => g.setDrawRange(g.userData.full, g.userData.low);
+  m.onBeforeRender = (r, s, cam, g) => { if (g.userData.full) (camP.setFromMatrixPosition(cam.matrixWorld).distanceToSquared(objP.setFromMatrixPosition(m.matrixWorld)) > 42 ? far : near)(g); };
+  m.onBeforeShadow = (r, o, cam, sc, g) => { if (g.userData.full) far(g); }; return m;
+}
 export async function loadPeople() {
   const url = f => new URL(`../assets/people.${f}`, import.meta.url);
   const [j, b] = await Promise.all([fetch(url('json')).then(r => r.json()), fetch(url('bin')).then(r => r.arrayBuffer())]);
@@ -29,6 +45,7 @@ export async function loadPeople() {
     if (m.b === undefined) { g.setIndex(new THREE.BufferAttribute(new Uint16Array(b, m.i, m.t * 3), 1)); g.userData.R = m.R; continue; }
     g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint8Array(b, m.b, m.v * 4), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(new Uint8Array(b, m.w, m.v * 4), 4, true));
     g.setIndex(new THREE.BufferAttribute(new Uint16Array(b, m.i, m.t * 3), 1));
+    addLod(g, name.includes('head') || name.includes('hair') || name.includes('beard') || name.includes('brow') ? 0.008 : 0.0125);
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.3);
   }
 }
@@ -107,7 +124,7 @@ export function makePerson(o = {}) {
   for (const n of data.bones) { const p = par[n]; if (p) { B[p].add(B[n]); B[n].position.set(at[n][0] - at[p][0], at[n][1] - at[p][1], at[n][2] - at[p][2]); } else B[n].position.set(...at[n]); }
   root.add(B.hips); root.updateMatrixWorld(true);
   const skel = new THREE.Skeleton(bones), mats = [], meshes = [];
-  const add = (name, m, shadow = true) => { if (!geos[name]) return null; const s = new THREE.SkinnedMesh(geos[name], m); s.bind(skel, new THREE.Matrix4()); s.castShadow = shadow; s.receiveShadow = true; s.frustumCulled = false; root.add(s); if (!mats.includes(m)) mats.push(m); meshes.push(s); return s; };
+  const add = (name, m, shadow = true) => { if (!geos[name]) return null; const s = new THREE.SkinnedMesh(geos[name], m); s.bind(skel, new THREE.Matrix4()); s.castShadow = shadow; s.receiveShadow = true; s.frustumCulled = false; useLod(s); root.add(s); if (!mats.includes(m)) mats.push(m); meshes.push(s); return s; };
 
   const lip = g === 'f' && !o.plain ? new THREE.Color(L.skin).lerp(new THREE.Color('#a8323c'), 0.55) : new THREE.Color(L.skin).lerp(new THREE.Color('#9c4a44'), 0.38);
   const skin = partMat([L.skin, '#' + lip.getHexString(), '#2a1716'], { roughness: 0.52 }, hy, 'skin', L.freck ?? 0), limb = partMat([L.skin], { roughness: 0.55 }, 0, 'skin', (L.freck ?? 0) * 0.6);
@@ -120,7 +137,7 @@ export function makePerson(o = {}) {
   const capped = L.style === 'bonnet' || L.style === 'casquette', off = hy - data.headY.m;
   // les coiffures sont sculptées à la hauteur masculine
   const hg = new THREE.Group(); hg.position.y = -hy + data.headY.m - data.headY.m; B.head.add(hg);
-  const rigid = (name, m) => { if (!geos[name]) return; const s = new THREE.Mesh(geos[name], m); s.position.set(0, -data.headY.m, 0.015); s.castShadow = s.receiveShadow = true; B.head.add(s); if (!mats.includes(m)) mats.push(m); return s; };
+  const rigid = (name, m) => { if (!geos[name]) return; const s = new THREE.Mesh(geos[name], m); s.position.set(0, -data.headY.m, 0.015); s.castShadow = s.receiveShadow = true; B.head.add(useLod(s)); if (!mats.includes(m)) mats.push(m); return s; };
   B.head.remove(hg); void off;
   rigid('hair_' + L.style, capped ? hat : hair); if (capped) rigid('hair_dessous', hair); add(`${g}_brow`, HAIRS.indexOf(L.hair) > 5 ? partMat(['#3a2a22'], { roughness: 0.7 }) : hair, false);
   if (L.beard) rigid('beard_' + L.beard, hair);
@@ -139,7 +156,7 @@ export function makePerson(o = {}) {
   const project = (src, canvas, c, dir, out, size, rough) => {
     const side = new THREE.Vector3().crossVectors(dir, out), G = new THREE.BufferGeometry(), P = src.attributes.position, N = src.attributes.normal, uv = new Float32Array(P.count * 2), v = new THREE.Vector3(), n = new THREE.Vector3(), id = src.index.array, keep = [];
     for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).sub(c); uv[i * 2] = 0.5 - v.dot(side) / size; uv[i * 2 + 1] = 0.5 - v.dot(dir) / size; }
-    for (let i = 0; i < id.length; i += 3) { let ok = 0; for (let q = 0; q < 3; q++) { const j = id[i + q]; n.fromBufferAttribute(N, j); if (n.dot(out) > 0.05 && uv[j * 2] > -0.3 && uv[j * 2] < 1.3 && uv[j * 2 + 1] > -0.3 && uv[j * 2 + 1] < 1.3) ok++; } if (ok === 3) keep.push(id[i], id[i + 1], id[i + 2]); }
+    for (let i = 0; i < src.userData.full; i += 3) { let ok = 0; for (let q = 0; q < 3; q++) { const j = id[i + q]; n.fromBufferAttribute(N, j); if (n.dot(out) > 0.05 && uv[j * 2] > -0.3 && uv[j * 2] < 1.3 && uv[j * 2 + 1] > -0.3 && uv[j * 2 + 1] < 1.3) ok++; } if (ok === 3) keep.push(id[i], id[i + 1], id[i + 2]); }
     for (const k of ['position', 'normal', 'skinIndex', 'skinWeight']) G.setAttribute(k, src.attributes[k].clone()); G.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); G.setIndex(keep);
     const tx = new THREE.CanvasTexture(canvas); tx.colorSpace = THREE.SRGBColorSpace; const m = new THREE.SkinnedMesh(G, new THREE.MeshStandardMaterial({ map: tx, transparent: true, roughness: rough, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false }));
     m.bind(skel, new THREE.Matrix4()); m.frustumCulled = false; m.receiveShadow = true; root.add(m); (p.decals ??= []).push(m);

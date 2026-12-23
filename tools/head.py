@@ -3,7 +3,7 @@ from sdf import *
 
 HEADS = {
     'm0': dict(jaw=1.0, nose=1.0, cheek=1.0, chin=1.0, eye=1.0, lip=.85, w=1.0), 'm1': dict(jaw=1.14, nose=1.15, cheek=.9, chin=1.2, eye=.96, lip=.95, w=1.03), 'm2': dict(jaw=.92, nose=.92, cheek=1.12, chin=.9, eye=1.05, lip=1.1, w=.97),
-    'f0': dict(jaw=.76, nose=.70, cheek=1.05, chin=.6, eye=1.18, lip=.92, w=.95), 'f1': dict(jaw=.84, nose=.80, cheek=1.15, chin=.7, eye=1.12, lip=1.05, w=.98), 'f2': dict(jaw=.70, nose=.62, cheek=.95, chin=.7, eye=1.22, lip=.85, w=.93)}
+    'f0': dict(jaw=.76, nose=.70, cheek=1.05, chin=.6, eye=1.07, lip=.92, w=.95), 'f1': dict(jaw=.84, nose=.80, cheek=1.15, chin=.7, eye=1.04, lip=1.05, w=.98), 'f2': dict(jaw=.70, nose=.62, cheek=.95, chin=.7, eye=1.10, lip=.85, w=.93)}
 EYE = V(.0325, .1125, .0655)
 
 def core(p, h):
@@ -12,16 +12,16 @@ def core(p, h):
     d = smin(d, cone(q, (.046 * j, .055, -.012), (.018 * j, .017, .052), .021, .018), .03); d = smin(d, sphere(q, (.030 * (.5 + .5 * j), .056, .042), .030 if j > .91 else .027), .03)
     d = smin(d, sphere(q, (0, .013, .060), .0195 * (h['chin'] * .5 + .5)), .02); return smin(d, sphere(q, (.042 * w, .087, .046), .0215 * h['cheek']), .022)
 def lips(q, h):
-    l = h['lip']; u = np.minimum(cone(q, (.0268, .0562, .0680), (.007, .0508, .0800), .0022, .0044 * l), cone(q, (.007, .0508, .0800), (0, .0498, .0804), .0044 * l, .0040 * l))
-    return u, cone(q, (.0212, .0516, .0712), (0, .0428, .0792), .0026, .0056 * l)
-def opening(q, h, female): e = h['eye']; return ell(q, EYE + V(0, 0, .015), (.0156 * e, (.0079 if female else .0066) * e, .03))
+    l = h['lip']; u = np.minimum(cone(q, (.0285, .0560, .0690), (.007, .0508, .0783), .0022, .0044 * l), cone(q, (.007, .0508, .0783), (0, .0498, .0786), .0044 * l, .0040 * l))
+    return u, cone(q, (.0225, .0516, .0718), (0, .0428, .0778), .0026, .0056 * l)
+def opening(q, h, female): e = h['eye']; return ell(q, EYE + V(0, 0, .015), (.0156 * e, (.0074 if female else .0066) * e, .03))
 def head(p, h, female):
     q = mirror(p); d = core(p, h); e = h['eye']; n = h['nose']
     if not female: d = smin(d, cone(q, (.045, .1345, .060), (.012, .1325, .0745), .009, .009), .015)
     d = smax(d, -ell(q, EYE + V(.001, .002, .022), (.0215 * e, .0135 * e, .017)), .013)
     d = smin(d, smax(sphere(q, EYE, .0172 * e) - .0021, -opening(q, h, female), .0016), .004)
     d = smin(d, cone(q, (0, .1235, .073), (0, .083, .0905 + .004 * n), .0062, .0085 * n), .012); d = smin(d, sphere(q, (.0095 * n, .077, .083), .0068 * n), .006); d = smax(d, -ell(q, (.0055 * n, .0715, .088), (.0032, .004, .0046)), .002)
-    u, lo = lips(q, h); d = smin(d, u, .006); d = smin(d, lo, .006); d = smax(d, -cone(q, (.0272, .0562, .0725), (0, .0464, .0868), .0010, .0016), .0022)
+    u, lo = lips(q, h); d = smin(d, u, .006); d = smin(d, lo, .006); d = smax(d, -cone(q, (.0290, .0562, .0738), (0, .0464, .0850), .0010, .0016), .0022)
     c, s = np.cos(.25), np.sin(.25); r = q - V(.0775 * h['w'], .112, -.012); r = np.stack([r[:, 0] * .9 - r[:, 2] * .3, r[:, 1] * c - r[:, 2] * s, r[:, 1] * s + r[:, 2] * c + r[:, 0] * .3], 1)
     d = smin(d, smax(ell(r, (0, 0, 0), (.0085, .031, .0195)), -ell(r, (.008, .003, .002), (.007, .020, .011)), .003), .005)
     return smin(d, cone(p, (0, -.13, -.035), (0, .045, -.02), .046 if female else .057, .043 if female else .052), .016)
