@@ -6,10 +6,10 @@ import * as C from './clients.js';
 import * as UI from './ui.js';
 import { Session, tScene, tCam } from './tattoo.js';
 import { loadPeople } from './people.js';
-import { initIcons, img } from './icons.js';
+import { initIcons, img, icon } from './icons.js';
 import { Post } from './post.js';
-import { thumb, NEEDLES, bestNeedle } from './designs.js';
-import { S, load, save, reset, PRODUCTS, OPEN_MIN, CLOSE_MIN, earn, addXP, addRep, charges, euro, payFor, progress, challenge, prize, needs, lacks, useUp, unpack, aftermath, day0, ambiance, SUPPLIES } from './state.js';
+import { thumb, NEEDLES } from './designs.js';
+import { S, load, save, reset, PRODUCTS, OPEN_MIN, CLOSE_MIN, earn, addXP, addRep, charges, euro, payFor, progress, challenge, prize, lacks, useUp, unpack, aftermath, day0, ambiance, SUPPLIES } from './state.js';
 import { unlock, sfx, machine } from './audio.js';
 
 const { $, toast } = UI, { scene, colliders, SPOT, W } = World;
@@ -25,7 +25,7 @@ const cam = new THREE.PerspectiveCamera(66, 1, 0.05, 90); cam.rotation.order = '
   await loadPeople(); initIcons(renderer, env);
 }
 
-const G = { mode: 'title', open: false, session: null, client: null, target: null, carry: null, deliveries: [], boxes: [] };
+const G = { mode: 'title', open: false, session: null, client: null, target: null, carry: null, hold: null, deliveries: [], boxes: [] };
 const me = { x: 0.2, z: 1.9, yaw: 0.35, pitch: -0.06, vx: 0, vz: 0, bob: 0 };
 let vw = 1, vh = 1;
 let ratio = Math.min(devicePixelRatio || 1, 2);
@@ -41,7 +41,7 @@ function addBox(kind) { const m = World.makeBox(kind), i = G.boxes.length; m.pos
 function syncBoxes() { S.boxes = [...G.boxes.map(b => b.kind), ...G.deliveries.map(d => d.kind), ...(G.carry ? [G.carry.kind] : [])]; save(); }
 function pickBox(b) { G.boxes.splice(G.boxes.indexOf(b), 1); G.carry = b; scene.remove(b.m); cam.add(b.m); b.m.position.set(0, -0.62, -0.78); b.m.rotation.set(0.1, 0, 0); sfx('tap'); }
 function shelve(shelf) {
-  const p = PRODUCTS[G.carry.kind]; if (p.shelf !== shelf) return toast(p.shelf === 'stock' ? 'Ce carton va dans la réserve.' : 'Les crèmes vont au rayon Soins.');
+  const p = PRODUCTS[G.carry.kind]; if (p.shelf !== shelf) return toast(p.shelf === 'stock' ? 'Ce carton va dans la réserve.' : 'Ce carton va au rayon Soins et bijoux.');
   unpack(G.carry.kind); cam.remove(G.carry.m); G.carry = null; World.updateStock(); sfx('drop'); toast(G.carryName = `${p.name} : +${p.qty}${p.short === 'COMPLET' ? ' de chaque' : ''}`); syncBoxes();
 }
 /* ---------- Panier : de la réserve à la desserte ---------- */
@@ -55,7 +55,26 @@ function fillTray() {
   if (!load_()) { const low = SUPPLIES.filter(k => S.tray[k] < 1); return toast(low.length ? `Desserte vide en : ${low.map(k => PRODUCTS[k].name.toLowerCase()).join(', ')}. Va te servir dans la réserve.` : 'La desserte est prête. Va te servir dans la réserve pour la compléter.'); }
   let n = 0; for (const k in S.basket) { const q = Math.min(S.basket[k], PRODUCTS[k].cap - S.tray[k]); S.tray[k] += q; S.stock[k] += S.basket[k] - q; n += q; } S.basket = {}; drawBasket(); World.updateStock(); World.updateTray(); sfx('drop'); toast(`Desserte garnie : ${n} articles`); save();
 }
-
+/* ---------- Rayon : un article en main, puis au client ---------- */
+function hold(k) { if (G.hold) { cam.remove(G.hold.m); G.hold = null; } if (!k) return; const m = World.makeHeld(k); m.scale.setScalar(k === 'creme' ? 1.5 : 1); m.position.set(0.16, -0.31, -0.62); m.rotation.set(0.25, -0.3, 0); cam.add(m); G.hold = { k, m }; }
+function pickGood(k) { if (G.hold?.k === k) { hold(null); sfx('drop'); return toast('Reposé au rayon.'); } if (S.stock[k] < 1) return toast(`${PRODUCTS[k].name} : rayon vide, commande sur l'ordinateur.`); hold(k); sfx('tap'); toast(`${PRODUCTS[k].name} : en main`); }
+/** Le client reçoit ce qu'il a demandé, au comptoir ou après sa séance. */
+function serve(c) {
+  const w = c.wish ?? c.order.wish, shop = c.state === 'counter';
+  if (G.hold?.k !== w.k) { const out = S.stock[w.k] < 1; sfx('tap'); return UI.open(`<div class="who">${img(w.k)}<div><h2>${c.name}</h2><p>« Il me faudrait ${w.what}. »</p></div></div><p>${G.hold ? 'Ce n\'est pas ce que tu as en main. ' : ''}${out ? `Le rayon est vide : ${PRODUCTS[w.k].name.toLowerCase()} se commandent sur l'ordinateur.` : `Prends l'article au rayon <b>Soins et bijoux</b>, mur de droite, et rapporte-le.`}</p><div class="btns"><button class="btn" data-a="close">${out ? 'Un instant' : 'J\'y vais'}</button><button class="btn ghost" data-a="no">Désolé, pas aujourd'hui</button></div>`, { no: () => { UI.close(); addRep(-1); toast(`${c.name} repart les mains vides.`); C.leave(c, shop); } }); }
+  const quick = shop ? c.patience > 0.5 : c.wait > 0.5, tip = quick ? Math.max(1, Math.round(w.price * 0.15 * (1 + ambiance() / 150))) : 0; S.stock[w.k]--; hold(null); earn(w.price + tip); S.today.tips += tip; S.today.sales = (S.today.sales ?? 0) + 1; addRep(quick ? 1.5 : 0.5); addXP(4); World.updateStock(); sfx('coin'); c.mood = 5; toast(`${c.name} prend ${w.what} : +${euro(w.price)}${tip ? ` et ${euro(tip)} de pourboire` : ''}`); C.leave(c, true); save();
+}
+C.hooks.asks = c => { sfx('bell'); toast(`${c.name} : « Je peux avoir ${c.wish.what} ? »`); };
+C.hooks.unserved = c => { addRep(-1.5); sfx('bad'); toast(`${c.name} repart sans ${c.wish.what}.`); };
+/** Après une séance : le client demande un article, ou s'en va. */
+function after(c, happy, kinds) { if (happy && kinds.length && C.asking().length < 3) C.toAsk(c, C.wish(kinds[(Math.random() * kinds.length) | 0])); else C.leave(c, happy); }
+/** Piercing : un seul geste, puis le bijou est en place. */
+function pierce(c) {
+  const o = c.order; if (lacks(o).length) return; useUp(o); World.updateTray(); input.reset(); sitDown(() => { sfx('ouch'); UI.fade(() => {
+    c.p.pierce(o.design.look); const tip = Math.round(c.price * (0.08 + Math.random() * 0.1) * (S.gear.tapis ? 1.1 : 1)); earn(c.price + tip); S.today.tips += tip; S.today.pierced = (S.today.pierced ?? 0) + 1; addRep(1.5); S.clock = Math.min(CLOSE_MIN, S.clock + 15); C.elapse(8);
+    G.mode = 'shop'; $('shop').hidden = false; sfx('coin'); toast(`${o.design.name} posé : +${euro(c.price)} et ${euro(tip)} de pourboire`); after(c, true, Math.random() < 0.65 ? ['creme', 'bijpierce', 'bijpierce'] : []); if (addXP(20)) { sfx('level'); toast(`Niveau ${S.level} ! Nouveaux motifs et un point de technique.`); } save();
+  }); });
+}
 
 /* ---------- Interactions ---------- */
 const boxOf = (() => { const b = new THREE.Box3(); return (o, grow = 0) => b.setFromObject(o).expandByScalar(grow).clone(); })();
@@ -68,10 +87,12 @@ function targets() {
   t.push([fixed.name, 'Renommer le salon', rename, 9], [fixed.tray, load_() ? 'Garnir la desserte' : 'Desserte', fillTray]);
   for (const q of World.CELLS) t.push([q.box, `Prendre : ${PRODUCTS[q.kind].name.toLowerCase()}`, () => take(q.kind)]);
   for (const s of World.slotBoxes()) t.push([s.box, s.item ? 'Changer la déco' : 'Emplacement libre', () => UI.slotPanel(s.id, refit), 2.4]);
-  if (!load_()) for (const b of G.boxes) t.push([boxOf(b.m, 0.08), 'Prendre', () => pickBox(b)]);
-  if (c) t.push([boxOf(c.p.root, 0.1), 'Parler', () => talk(c)]);
+  for (const q of World.RAYON) t.push([q.box, G.hold?.k === q.kind ? 'Reposer' : `Prendre : ${PRODUCTS[q.kind].name.toLowerCase()}`, () => pickGood(q.kind)]);
+  for (const a of C.asking()) t.push([boxOf(a.p.root, 0.12), G.hold?.k === a.wish.k ? 'Donner' : 'Répondre', () => serve(a)]);
+  if (!load_() && !G.hold) for (const b of G.boxes) t.push([boxOf(b.m, 0.08), 'Prendre', () => pickBox(b)]);
+  if (c) t.push([boxOf(c.p.root, 0.1), c.order.kind === 'shop' && G.hold?.k === c.order.wish.k ? 'Vendre' : 'Parler', () => (c.order.kind === 'shop' ? serve(c) : talk(c))]);
   // un panier plein ou une desserte incomplète ne doivent jamais bloquer la séance
-  if (k) { const miss = lacks(k.order); t.push([fixed.chair, miss.length && load_() ? 'Garnir la desserte' : miss.length ? 'Il manque du matériel' : 'Tatouer', miss.length && load_() ? fillTray : miss.length ? () => shortage(k, miss) : () => startTattoo(k), 3.1, 1]); }
+  if (k) { const miss = lacks(k.order); t.push([fixed.chair, miss.length && load_() ? 'Garnir la desserte' : miss.length ? 'Il manque du matériel' : k.order.kind === 'pierce' ? 'Percer' : 'Tatouer', miss.length && load_() ? fillTray : miss.length ? () => shortage(k, miss) : () => (k.order.kind === 'pierce' ? pierce(k) : startTattoo(k)), 3.1, 1]); }
   return t;
 }
 const ray = new THREE.Ray(), hitP = new THREE.Vector3();
@@ -117,7 +138,7 @@ function talk(c) {
 C.hooks.staffStart = () => World.updateStock();
 C.hooks.staffDone = (s, c, r, price) => { const { news } = C.judge(c, r, price); earn(price); addRep([0, -3, -1, 1, 2, 3][r.stars]); S.today.tattoos++; S.today.stars += r.stars; S.today.by++; S.today.best = Math.max(S.today.best, r.stars); sfx('coin'); toast(`${s.t.name} : ${UI.starStr(r.stars)}, +${euro(price)}. ${news}`); save(); };
 function endDay() {
-  G.mode = 'panel'; G.open = false; World.setSign(false); C.clearClients(); for (const k in S.basket) S.stock[k] += S.basket[k]; S.basket = {}; drawBasket(); World.updateStock(); const cost = charges(); S.money -= cost;
+  G.mode = 'panel'; G.open = false; World.setSign(false); C.clearClients(); hold(null); for (const k in S.basket) S.stock[k] += S.basket[k]; S.basket = {}; drawBasket(); World.updateStock(); const cost = charges(); S.money -= cost;
   const t = S.today; S.hist.push({ day: S.day, net: Math.round(t.income - t.spent - cost), n: t.tattoos, avg: t.tattoos ? t.stars / t.tattoos : 0 }); S.hist = S.hist.slice(-14);
   UI.dayPanel(() => {
     S.day++; S.clock = OPEN_MIN; S.buzz = Math.floor(S.buzz * 0.6); S.shame = Math.max(0, S.shame - 1); S.today = day0(); S.shots = [];
@@ -130,12 +151,12 @@ C.hooks.lost = c => { sfx('bad'); toast(`${c.name} en a marre d'attendre.`); };
 /* ---------- Séance de tatouage ---------- */
 function startTattoo(c) {
   const o = c.order, miss = lacks(o); if (miss.length) { sfx('bad'); return toast(`Il manque sur la desserte : ${miss.map(k => PRODUCTS[k].name.toLowerCase()).join(', ')}.`); }
-  const kinds = needs(o); useUp(o); World.updateTray(); G.client = c; input.reset(); sitDown(() => UI.fade(() => {
-    const s = G.session = new Session(o, c.p.skinHex); G.mode = 'tattoo'; sure = false; T.reset(); $('shop').hidden = true; $('tat').hidden = false; G.opened = new Set([`tracer${s.size.tracer}`, ...(kinds.includes('remplir') ? [`remplir${s.size.remplir}`] : [])]);
+  useUp(o); World.updateTray(); G.client = c; input.reset(); sitDown(() => UI.fade(() => {
+    const s = G.session = new Session(o, c.p.skinHex); G.mode = 'tattoo'; sure = false; T.reset(); $('shop').hidden = true; $('tat').hidden = false;
     $('refImg').src = thumb(o.design); $('refName').textContent = o.design.name; $('refInfo').textContent = `${o.spot.name}, ${o.at[0]}`;
     $('mFillBox').hidden = !o.design.fills.length; document.querySelector('[data-tool=fill]').hidden = !s.colors.length; document.querySelector('[data-tool=shade]').hidden = !s.shaded; s.onready = () => { setTool('line'); phase(); sfx('tap'); }; s.onplace = () => { phase(); sfx('tap'); }; phase(); $('done').textContent = 'Terminer';
     $('caps').innerHTML = s.colors.map(k => `<button data-c="${k}" style="background:${k}" aria-label="Encre"></button>`).join(''); drawTools(); sfx('drop');
-    if (S.tutoTattoo < 2) UI.tutoPanel(`<h2>Tatouer</h2><ol><li>Essuie le <b>savon</b> avec le papier.</li><li>Fais glisser la feuille de <b>stencil</b> sur le repère du client, tourne-la, puis colle-la.</li><li>Choisis ta <b>cartouche</b> et suis le tracé, vitesse <b>dans le vert</b>. L'encre ne s'efface pas !</li></ol><p><b>Au doigt :</b> l'aiguille apparaît au-dessus et pique après un court instant, le temps de viser. <b>Au Pencil :</b> elle pique au contact, et plus tu le couches, plus le trait s'élargit.</p><p>Lève la main si la douleur monte. Trempe l'aiguille quand le <b>godet</b> est vide. Deux doigts : zoomer, déplacer, tourner.</p>`, () => { S.tutoTattoo = 2; save(); });
+    if (S.tutoTattoo < 3) UI.tutoPanel(`<h2>Tatouer</h2><ol><li>Essuie le <b>savon</b> avec le papier.</li><li>Fais glisser la feuille de <b>stencil</b> sur le repère du client, tourne-la, puis colle-la.</li><li>Le dessin a trois épaisseurs de trait : change de <b>cartouche</b> (3RL, 5RL, 9RL) selon la ligne. Celle qu'il faut clignote en doré.</li><li>Suis le tracé, vitesse <b>dans le vert</b>. Un tapotement fait un point. L'<b>ombrage</b> se monte en passes légères, plus foncé là où le modèle l'est.</li></ol><p>Touche le modèle en haut à gauche pour l'agrandir. L'encre ne s'efface pas !</p><p><b>Au doigt :</b> l'aiguille apparaît au-dessus et pique après un court instant, le temps de viser. <b>Au Pencil :</b> elle pique au contact, et plus tu le couches, plus le trait s'élargit.</p><p>Lève la main si la douleur monte. Trempe l'aiguille quand le <b>godet</b> est vide. Deux doigts : zoomer, déplacer, tourner.</p>`, () => { S.tutoTattoo = 3; save(); });
   }));
 }
 /** Savon, puis pose du stencil, puis encre : l'interface suit. */
@@ -149,10 +170,10 @@ function needleDots(id, fam) {
 }
 function drawTools() {
   const s = G.session, t = s.tool, fam = t === 'line' ? 'tracer' : t === 'wipe' ? null : 'remplir'; document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === t)); $('caps').hidden = t !== 'fill'; drawCaps();
-  $('sizes').hidden = !fam || s.phase !== 'ink'; if (fam) $('sizes').innerHTML = NEEDLES[fam].map((n, i) => { const open = G.opened.has(fam + i); return `<button data-n="${i}" class="${s.size[fam] === i ? 'on' : ''}" ${!open && S.tray[fam] < 1 ? 'disabled' : ''}>${needleDots(n.id, fam)}<b>${n.id}</b><small>${fam === 'tracer' && i === bestNeedle(s.order.design) ? 'conseillée' : open ? 'ouverte' : `reste ${S.tray[fam]}`}</small></button>`; }).join('');
+  wantN = -1; $('sizes').hidden = !fam || s.phase !== 'ink'; if (fam) $('sizes').innerHTML = NEEDLES[fam].map((n, i) => `<button data-n="${i}" class="${s.size[fam] === i ? 'on' : ''}">${needleDots(n.id, fam)}<b>${n.id}</b><small>${n.name}</small></button>`).join('');
 }
 $('sizes').addEventListener('pointerdown', e => {
-  const b = e.target.closest('[data-n]'); if (!b || b.disabled) return; const s = G.session, fam = s.tool === 'line' ? 'tracer' : 'remplir', i = +b.dataset.n, k = fam + i; if (!G.opened.has(k)) { if (S.tray[fam] < 1) return; S.tray[fam]--; G.opened.add(k); World.updateTray(); toast(`Cartouche ${NEEDLES[fam][i].id} ouverte, il en reste ${S.tray[fam]} sur la desserte.`); } s.size[fam] = i; s.last = null; sfx('tap'); drawTools();
+  const b = e.target.closest('[data-n]'); if (!b || b.disabled) return; const s = G.session, fam = s.tool === 'line' ? 'tracer' : 'remplir', i = +b.dataset.n; s.size[fam] = i; s.last = null; sfx('tap'); drawTools();
 });
 function drawCaps() { document.querySelectorAll('[data-c]').forEach(b => b.classList.toggle('on', b.dataset.c === G.session.color)); }
 document.querySelectorAll('[data-tool]').forEach(b => b.addEventListener('pointerdown', () => { sfx('tap'); setTool(b.dataset.tool); }));
@@ -177,12 +198,11 @@ function finishTattoo() {
   sfx(r.stars > 3 ? 'level' : r.stars > 1 ? 'coin' : 'bad');
   UI.resultPanel(c, r, photo.toDataURL('image/jpeg', 0.85), pay, tip, j, effects, () => {
     earn(pay + tip); addRep([0, -7, -2, 2, 3, 5][r.stars] + (o.exig === 2 && r.stars > 3 ? 2 : 0)); S.today.tattoos++; S.today.stars += r.stars; S.today.tips += tip; S.today.best = Math.max(S.today.best, r.stars); S.total++; S.best[o.design.id] = Math.max(S.best[o.design.id] ?? 0, r.stars);
-    const spent = 35 + o.size.k * 28; S.clock = Math.min(CLOSE_MIN, S.clock + spent); C.elapse(spent / 1.35); const won = progress(r.stars > 3 && 'propre', r.stars > 2 && !s.st.flinches && 'calme', r.stars > 2 && s.colors.length && 'couleur', r.prec >= 0.85 && 'trait', r.stars > 4 && 'parfait'); if (won) setTimeout(() => { sfx('level'); toast(`Défi réussi : +${euro(won)}`); }, 2600);
+    const spent = Math.min(120, 30 + o.design.work * o.size.k * 3); S.clock = Math.min(CLOSE_MIN, S.clock + spent); C.elapse(Math.min(60, spent) / 1.35); const won = progress(r.stars > 3 && 'propre', r.stars > 2 && !s.st.flinches && 'calme', r.stars > 2 && s.colors.length && 'couleur', r.prec >= 0.85 && 'trait', r.stars > 4 && 'parfait'); if (won) setTimeout(() => { sfx('level'); toast(`Défi réussi : +${euro(won)}`); }, 2600);
     const small = document.createElement('canvas'); small.width = small.height = 200; small.getContext('2d').drawImage(photo, 0, 0, 200, 200); const shot = { img: small.toDataURL('image/jpeg', 0.8), who: c.name, stars: r.stars, name: o.design.name }; S.album.unshift(shot); S.album.length = Math.min(S.album.length, 18); S.shots.push(shot); S.shots = S.shots.slice(-8);
     UI.fade(() => {
       $('tat').hidden = true; $('shop').hidden = false; G.session = null; G.client = null; G.mode = 'shop'; c.p.wearTattoo(ink, o.spot.id);
-      if (S.stock.creme > 0 && r.stars > 1) { S.stock.creme--; earn(PRODUCTS.creme.sell); setTimeout(() => toast(`${c.name} achète une crème : +${euro(PRODUCTS.creme.sell)}`), 1400); }
-      C.leave(c, r.stars > 2); World.updateStock(); World.updateLight(); if (addXP(Math.round((12 + r.stars * 9) * (1 + o.design.level * 0.25)))) { sfx('level'); toast(`Niveau ${S.level} ! Nouveaux motifs et un point de technique.`); } save();
+      const w = Math.random(); after(c, r.stars > 2, w < 0.7 ? ['creme'] : w < 0.85 ? ['bijoux'] : []); if (r.stars > 2) c.mood = 0; World.updateStock(); World.updateLight(); if (addXP(Math.round((16 + r.stars * 12) * (1 + o.design.level * 0.25)))) { sfx('level'); toast(`Niveau ${S.level} ! Nouveaux motifs et un point de technique.`); } save();
     });
   });
 }
@@ -288,7 +308,9 @@ function walk(dt) {
 }
 function goal() {
   const c = C.atCounter();
-  if (G.carry) return `Range le carton : ${PRODUCTS[G.carry.kind].shelf === 'stock' ? 'réserve, au fond à droite' : 'rayon Soins, mur de droite'}`;
+  if (G.carry) return `Range le carton : ${PRODUCTS[G.carry.kind].shelf === 'stock' ? 'réserve, au fond à droite' : 'rayon Soins et bijoux, mur de droite'}`;
+  const ask = C.asking()[0] ?? (c?.order.kind === 'shop' ? c : null), aw = ask && (ask.wish ?? ask.order.wish); if (G.hold && !aw) return 'Personne n\'attend cet article, repose-le au rayon';
+  if (aw) return G.hold?.k === aw.k ? `Donne ${aw.what} à ${ask.name}` : `${ask.name} voudrait ${aw.what} : rayon Soins et bijoux`;
   if (load_()) return 'Pose ton panier sur la desserte, à côté du fauteuil';
   const k = C.inChair(), miss = k ? lacks(k.order) : []; if (miss.length) return `Garnis la desserte : ${miss.map(q => PRODUCTS[q].name.toLowerCase()).join(', ')}`;
   if (k) return `${k.name} t'attend au fauteuil`;
@@ -301,7 +323,7 @@ function goal() {
 }
 
 /* ---------- Bulles d'attente ---------- */
-const bubbles = new Map(), seen_ = c => c.mood || ['counter', 'seat', 'chair'].includes(c.state);
+const bubbles = new Map(), seen_ = c => c.mood || ['ask', 'counter', 'seat', 'chair'].includes(c.state);
 const FACE = ['', '💀', '😖', '🙂', '🖤', '🤩'];
 function drawBubbles(show) {
   for (const [c, b] of bubbles) if (!show || !C.clients.includes(c) || !seen_(c)) { scene.remove(b.s); b.s.material.map.dispose(); b.s.material.dispose(); bubbles.delete(c); }
@@ -309,11 +331,12 @@ function drawBubbles(show) {
   for (const c of C.clients) {
     if (!seen_(c)) continue;
     let b = bubbles.get(c);
-    if (!b) { const v = document.createElement('canvas'); v.width = v.height = 160; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(v), depthTest: true, toneMapped: false })); s.material.map.colorSpace = THREE.SRGBColorSpace; s.scale.setScalar(0.3); s.center.set(0.5, 0); scene.add(s); b = { s, v, p: -1, img: new Image() }; b.img.src = thumb(c.order.design); b.img.onload = () => { b.p = -1; }; bubbles.set(c, b); }
-    const q = c.mood ? 9 : c.state === 'chair' ? 2 : Math.ceil(c.patience * 24);
+    if (!b) { const v = document.createElement('canvas'); v.width = v.height = 160; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(v), depthTest: true, toneMapped: false })); s.material.map.colorSpace = THREE.SRGBColorSpace; s.scale.setScalar(0.3); s.center.set(0.5, 0); scene.add(s); b = { s, v, p: -1, img: new Image() }; b.src = '';  b.img.onload = () => { b.p = -1; }; bubbles.set(c, b); }
+    const w = c.state === 'ask' ? c.wish : c.order.wish, src = w ? icon(w.k) : thumb(c.order.design); if (src !== b.src) { b.src = src; b.img.src = src; b.p = -1; }
+    const left = c.state === 'ask' ? c.wait : c.patience, q = c.mood ? 9 : c.state === 'chair' ? 2 : Math.ceil(left * 24);
     if (q !== b.p || b.st !== c.state) {
       b.p = q; b.st = c.state; const x = b.v.getContext('2d'); x.clearRect(0, 0, 160, 160); x.fillStyle = '#fff6e5'; x.beginPath(); x.moveTo(62, 130); x.lineTo(80, 158); x.lineTo(98, 130); x.fill(); x.beginPath(); x.arc(80, 72, 66, 0, 7); x.fill();
-      x.lineWidth = 10; x.strokeStyle = c.state === 'chair' ? '#ffc93c' : c.patience > 0.5 ? '#3a9d76' : c.patience > 0.25 ? '#ffb02e' : '#ff5a5f'; x.beginPath(); x.arc(80, 72, 62, -Math.PI / 2, -Math.PI / 2 + (c.state === 'chair' ? 1 : c.patience) * Math.PI * 2); x.stroke(); if (c.mood) { x.font = '84px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#17151f'; x.fillText(FACE[c.mood], 80, 78); } else if (b.img.complete) x.drawImage(b.img, 36, 28, 88, 88); b.s.material.map.needsUpdate = true;
+      x.lineWidth = 10; x.strokeStyle = c.state === 'chair' ? '#ffc93c' : left > 0.5 ? '#3a9d76' : left > 0.25 ? '#ffb02e' : '#ff5a5f'; x.beginPath(); x.arc(80, 72, 62, -Math.PI / 2, -Math.PI / 2 + (c.state === 'chair' ? 1 : left) * Math.PI * 2); x.stroke(); if (c.mood) { x.font = '84px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#17151f'; x.fillText(FACE[c.mood], 80, 78); } else if (b.img.complete) x.drawImage(b.img, 36, 28, 88, 88); b.s.material.map.needsUpdate = true;
     }
     C.headPos(c, b.s.position); b.s.position.y -= 0.12;
   }
@@ -342,9 +365,12 @@ function updateTattooHud() {
   $('wellBar').style.height = `${s.well * 100}%`; $('well').classList.toggle('low', s.well < 0.2);
   document.querySelector('#gauge .track').style.visibility = s.tool === 'wipe' || s.phase !== 'ink' ? 'hidden' : '';
   $('peel').hidden = s.phase !== 'ink' || s.st.n + s.st.fillN > 0; if (s.phase === 'place') { const q = s.placing; put('placeMsg', q > 0.9 ? 'Parfaitement placé' : q > 0.7 ? 'Presque, ajuste encore' : 'Fais glisser la feuille sur le repère, deux doigts pour tourner'); $('placeBar').className = q > 0.9 ? 'ok' : ''; }
+  if (s.tool === 'line' && s.phase === 'ink' && s.want !== wantN) { wantN = s.want; document.querySelectorAll('#sizes [data-n]').forEach(b => b.classList.toggle('want', +b.dataset.n === wantN && wantN !== s.size.tracer)); }
   put('gMsg', s.phase === 'place' ? '' : s.phase === 'prep' ? `Essuie le savon : ${pc(Math.min(1, s.clean / 0.93))}` : s.phase === 'stencil' ? 'Le stencil se décolle…' : s.jolt > 0 ? 'Le client a sursauté !' : s.down && s.warn && s.tool !== 'wipe' ? s.warn : s.pain > 0.7 ? 'Fais une pause' : s.tool === 'wipe' ? 'Essuie les gouttes d\'encre' : 'Vitesse');
 }
-let hudT = false;
+let hudT = false, wantN = -1;
+$('ref').addEventListener('click', () => { const s = G.session; if (!s || s.down || UI.panelOpen()) return; T.reset(); UI.open(`<h2>${s.order.design.name}</h2><img class="bigref" src="${thumb(s.order.design, 1200)}" alt=""><p class="hint">Fin : 3RL. Moyen : 5RL. Épais : 9RL.</p>`); card_(); });
+const card_ = () => $('card').classList.add('auto');
 /** Baisse la définition si l'appareil peine, sans toucher au rendu choisi. */
 let slow = 0, seen = 0;
 function adapt(ms) { if (++seen < 90 || ms > 200) return; slow += ((ms > 24 ? 1 : 0) - slow) * 0.02; if (slow > 0.75 && ratio > 1) { ratio = Math.max(1, ratio - 0.25); slow = 0; seen = 0; resize(); } }
@@ -366,7 +392,7 @@ function frame(now) {
 }
 function title() {
   G.mode = 'title'; $('shop').hidden = true; drawBubbles(false); save();
-  UI.titlePanel(S.total > 0 || S.day > 1 || S.today.spent > 0, { play: begin, fresh: () => { for (const b of G.boxes) scene.remove(b.m); if (G.carry) cam.remove(G.carry.m); G.boxes = []; G.deliveries = []; G.carry = null; G.open = false; World.setSign(false); C.clearClients(); reset(); World.setName(); World.updateTray(); refit(); World.updateStock(); begin(); } });
+  UI.titlePanel(S.total > 0 || S.day > 1 || S.today.spent > 0, { play: begin, fresh: () => { for (const b of G.boxes) scene.remove(b.m); if (G.carry) cam.remove(G.carry.m); hold(null); G.boxes = []; G.deliveries = []; G.carry = null; G.open = false; World.setSign(false); C.clearClients(); reset(); World.setName(); World.updateTray(); refit(); World.updateStock(); begin(); } });
 }
 function begin() {
   G.mode = 'shop'; $('shop').hidden = false;
