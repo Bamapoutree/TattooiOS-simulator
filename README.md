@@ -24,6 +24,6 @@ Aucune compilation : fichiers statiques. `js/tattoo.js` contient la mécanique e
 
 Les personnages et parties du corps (`assets/people.*`) sont sculptés par `python tools/build_people.py` (numpy, scipy, scikit-image, fast-simplification).
 
-Après avoir modifié un motif, lancer `node tools/flash-work.mjs` (Playwright requis) pour recalculer son travail et ses aiguilles.
+Après avoir modifié un motif, lancer `node tools/flash-work.mjs` pour recalculer son travail et ses aiguilles.
 
 Three.js r188 (licence MIT) est inclus dans `vendor/`, la police Pirata One (licence OFL) dans `fonts/`.
