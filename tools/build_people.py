@@ -32,23 +32,23 @@ LIMBS = ('avant-bras', 'epaule', 'mollet', 'dos', 'cotes')
 
 def job(a):
     name, kind, g, arg = a; b = Body(g); female = g == 'f'; rigid = True; part = None
-    if kind == 'glove': f = lambda p: glove(p / 5) * 5; v, n, t = mesh(f, (-.12, .02, -.26), (2.0, .62, 1.1), .0095, 9000); return name, v, n, t, ambient(f, v, n, (.04, .1, .2)), glove_part(v / 5), None, None, 1.0
+    if kind == 'glove': f = lambda p: glove(p / 5) * 5; v, n, t = mesh(f, (-.12, .02, -.26), (2.0, .62, 1.1), .0078, 15000); return name, v, n, t, ambient(f, v, n, (.04, .1, .2)), glove_part(v / 5), None, None, 1.0
     if kind == 'limb':
-        f, R, lo, hi = limb(arg); v, n, t = mesh(f, lo, hi, .021 if arg != 'dos' else .024, 9000); return name, v, n, t, ambient(f, v, n, (.06, .15, .3, .5)), np.zeros(len(v), np.uint8), None, None, R
+        f, R, lo, hi = limb(arg); v, n, t = mesh(f, lo, hi, .016 if arg != 'dos' else .019, 16000); return name, v, n, t, ambient(f, v, n, (.06, .15, .3, .5)), np.zeros(len(v), np.uint8), None, None, R
     if kind in ('top', 'bottom', 'shoes', 'arms', 'bust', 'shins'):
         rigid = False
-        if kind == 'top': f, part, (lo, hi) = top(b, arg); h, tris = .0046, 5200; ao = lambda p: np.minimum(np.minimum(f(p), b.leg(p)), b.neck(p))
-        if kind == 'bottom': f, part, (lo, hi) = bottom(b, arg); h, tris = .0060, 3200; ao = f
-        if kind == 'shoes': f, part, (lo, hi) = shoe(b, arg); h, tris = .0042, 1900; ao = lambda p: np.minimum(f(p), p[:, 1] + .001)
-        if kind == 'arms': f = lambda p: smin(b.arm(p), b.hand(p), .010); lo, hi, h, tris = (-.56, .62, -.09), (.56, 1.48, .11), .0036, 6400; ao = lambda p: np.minimum(f(p), b.torso(p))
-        if kind == 'bust': f = lambda p: smax(b.skin(p), np.maximum(1.17 - p[:, 1], b.along(p) - .05), .004); lo, hi, h, tris = (-.3, 1.15, -.16), (.3, 1.58, .16), .0055, 2000; ao = f
-        if kind == 'shins': f = lambda p: smax(b.leg(p), p[:, 1] - .6, .004); lo, hi, h, tris = (-.2, .05, -.12), (.2, .61, .1), .0055, 1600; ao = f
+        if kind == 'top': f, part, (lo, hi) = top(b, arg); h, tris = .0032, 12500; ao = lambda p: np.minimum(np.minimum(f(p), b.leg(p)), b.neck(p))
+        if kind == 'bottom': f, part, (lo, hi) = bottom(b, arg); h, tris = .0040, 7500; ao = f
+        if kind == 'shoes': f, part, (lo, hi) = shoe(b, arg); h, tris = .0030, 4200; ao = lambda p: np.minimum(f(p), p[:, 1] + .001)
+        if kind == 'arms': f = lambda p: smin(b.arm(p), b.hand(p), .010); lo, hi, h, tris = (-.56, .62, -.09), (.56, 1.48, .11), .0029, 9500; ao = lambda p: np.minimum(f(p), b.torso(p))
+        if kind == 'bust': f = lambda p: smax(b.skin(p), np.maximum(1.17 - p[:, 1], b.along(p) - .05), .004); lo, hi, h, tris = (-.3, 1.15, -.16), (.3, 1.58, .16), .0042, 3200; ao = f
+        if kind == 'shins': f = lambda p: smax(b.leg(p), p[:, 1] - .6, .004); lo, hi, h, tris = (-.2, .05, -.12), (.2, .61, .1), .0042, 2600; ao = f
     else:
         lo, hi = (-.12, -.13, -.15), (.12, .27, .13)
-        if kind == 'head': H = HEADS[arg]; f = lambda p: head(p, H, female); part = lambda p: head_part(p, H, female); h, tris = .0021, 7000; ao = f
-        if kind == 'hair': f = hair(arg); lo, hi, h, tris = (-.16, -.19, -.22), (.16, .32, .19), .0032, 3600; ao = lambda p: np.minimum(f(p), core(p, HEADS['m0']) + .004)
+        if kind == 'head': H = HEADS[arg]; f = lambda p: head(p, H, female); part = lambda p: head_part(p, H, female); h, tris = .0016, 14000; ao = f
+        if kind == 'hair': f = hair(arg); lo, hi, h, tris = (-.16, -.19, -.22), (.16, .32, .19), .0022, 11000; ao = lambda p: np.minimum(f(p), core(p, HEADS['m0']) + .004)
         if kind == 'under': f = ao = under_hair; h, tris = .004, 700
-        if kind == 'beard': f = ao = beard(arg); h, tris = .0028, 1500
+        if kind == 'beard': f = ao = beard(arg); h, tris = .0019, 5000
         if kind == 'brow': f = brow(female); lo, hi, h, tris = (-.062, .122, .035), (.062, .15, .10), .0010, 700; ao = None
     v, n, t = mesh(f, lo, hi, h, tris); oc = ambient(ao, v, n) if ao else np.ones(len(v), np.float32); pt = part(v) if part else np.zeros(len(v), np.uint8)
     if rigid:

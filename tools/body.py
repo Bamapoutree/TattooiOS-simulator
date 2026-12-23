@@ -61,7 +61,16 @@ class Body:
         for n, w in (('hips', 1 - a), ('spine', a * (1 - b)), ('chest', b * (1 - c)), ('neck', c * (1 - e)), ('head', e)): W[:, ix(n)] = r * w
         return W
 
-def fold(p, a, f=1.0): return a * (np.sin(p[:, 1] * 58 * f + np.sin(p[:, 0] * 31) * 1.7 + p[:, 2] * 22) * .6 + np.sin(p[:, 1] * 91 * f - p[:, 0] * 47 + 1.3) * .4)
+def ridge(u): return np.maximum(1.01 - np.sqrt(np.sin(u) ** 2 + .02), 0) ** 1.35 * 1.05 - .32                              # pli : arête nette, creux doux
+def warp(p, k=1.0): return np.sin(p[:, 0] * 23 * k + p[:, 2] * 17) * .9 + np.sin(p[:, 2] * 29 * k - p[:, 1] * 13 + 1.7) * .8
+def fold(p, a, f=1.0):
+    """Plis tassés (taille, coude, genou) : bourrelets irréguliers en travers du membre."""
+    w = warp(p); return a * 1.5 * (ridge(p[:, 1] * 34 * f + w * 1.3) * .75 + ridge(p[:, 1] * 57 * f - w * 1.1 + p[:, 0] * 21) * .45)
+def drape(b, p, a):
+    """Tombé du tissu : tensions qui partent des aisselles et plis verticaux souples vers le bas."""
+    q = mirror(p); y = p[:, 1]; c = b.sh + V(-.02, -.09, .02); dx, dy = q[:, 0] - c[0], y - c[1]; r = np.sqrt(dx * dx + dy * dy) + 1e-4; ang = np.arctan2(dy, dx); s = np.sign(p[:, 0]) * .8
+    pit = np.sin(ang * 7 + s + np.sin(r * 22) * .9) * .55 * np.exp(-((r - .10) / .05) ** 2) * step(.02, .06, r); th = np.arctan2(p[:, 0], p[:, 2] + 1e-5)
+    low = ridge(th * 5.0 + np.sin(y * 15 + p[:, 0] * 9) * .8) * step(1.16, .93, y); return a * (pit * .55 + low * .9)
 
 def top(b, kind):
     f = b.g == 'f'; L1, L2 = b.L1, b.L2; flat = V(1, 1, 0)
@@ -69,10 +78,10 @@ def top(b, kind):
     ny = (1.452 if f else 1.472) + dy; cut = lambda p: (p[:, 1] - ny + .40 * (p[:, 2] + .02)) / 1.08
     skin = lambda p: smin(b.torso(p), b.neck(p), .03)
     def raw(p):
-        y = p[:, 1]; waist = np.exp(-((y - 1.03) / .07) ** 2); d = b.low(p) if kind != 'tank' else b.torso(p); d = d - off - fold(p, amp, .8) * waist * 1.3
+        y = p[:, 1]; waist = np.exp(-((y - 1.03) / .07) ** 2); d = b.low(p) if kind != 'tank' else b.torso(p); d = d - off - fold(p, amp, .8) * waist * 1.2 - drape(b, p, {'tee': .0042, 'hoodie': .0046, 'jacket': .0022, 'shirt': .0048, 'tank': .0020}[kind])
         if kind != 'tank': d = d - .017 * step(1.02, .93, y) - (.010 * waist if kind != 'jacket' else 0)
         if sl:
-            t = b.along(p); q = b.arm(p) - off - loose * step(0, sl, t) - fold(p, amp) * np.exp(-((t - .27) / .07) ** 2); d = smin(d, smax(q, t - sl, .005), .03)
+            t = b.along(p); q = b.arm(p) - off - loose * step(0, sl, t) - fold(p, amp) * (np.exp(-((t - .27) / .07) ** 2) + .55 * step(sl - .13, sl - .03, t) * (sl > .3)) - .0016 * ridge(np.arctan2(p[:, 2], np.abs(p[:, 0]) - b.sh[0]) * 2.5 + t * 30) * step(.03, .1, t); d = smin(d, smax(q, t - sl, .005), .03)
         return d
     def f_(p):
         q = mirror(p); x, y, z = p[:, 0], p[:, 1], p[:, 2]; r = raw(p); d = smax(r, hem - y, .006); front = -z
@@ -104,7 +113,7 @@ def bottom(b, kind):
     off, end, amp = {'jeans': (.009, .075, .0022), 'cargo': (.022, .085, .005), 'shorts': (.021, .50, .003)}[kind]
     def f_(p):
         y = p[:, 1]; q = mirror(p); x, z = q[:, 0], p[:, 2]; crease = np.exp(-((y - .5) / .08) ** 2) + np.exp(-((y - .12) / .05) ** 2) * 1.4 + .5 * np.exp(-((y - .84) / .05) ** 2)
-        leg = b.leg(p) - off - fold(p, amp, 1.1) * crease - (.010 * step(.5, .1, y) if kind != 'jeans' else .006 * step(.3, .08, y)); body = b.torso(p) - off * .75
+        leg = b.leg(p) - off - fold(p, amp, 1.1) * crease - (.0014 if kind == 'jeans' else .0034) * ridge(np.arctan2(x - .1, z) * 2.5 + y * 9 + np.sin(y * 21)) * step(.86, .7, y) - (.010 * step(.5, .1, y) if kind != 'jeans' else .006 * step(.3, .08, y)); body = b.torso(p) - off * .75
         d = smin(leg, smax(body, y - .99, .006), .025); d = smax(d, end - y, .006); d = smax(d, y - .985, .006)
         if kind == 'cargo': d = np.minimum(d, smax(smax(smax(np.abs(y - .62) - .075, np.abs(z) - .06, .01), .13 - x, .005), b.leg(p) - off - .012, .006))
         return np.minimum(d, smax(smax(body - .004, y - .985, .003), .95 - y, .003))         # ceinture
