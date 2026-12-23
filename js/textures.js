@@ -1,0 +1,51 @@
+// Matières procédurales : couleur, relief et rugosité dessinés au démarrage, sans image à télécharger.
+import * as THREE from 'three';
+const memo = new Map();
+const once = (k, f) => { if (!memo.has(k)) memo.set(k, f()); return memo.get(k); };
+export const canvas = (w, h = w) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+export function rng(i) { return () => { i = (i * 16807) % 2147483647; return i / 2147483647; }; }
+
+/** Bruit de valeur répétable, 0..1, sur une grille n x n. */
+export function noise(n, cells, seed = 7, oct = 4) {
+  const out = new Float32Array(n * n), r = rng(seed); let amp = 1, tot = 0;
+  for (let o = 0; o < oct; o++) {
+    const c = cells << o, g = Float32Array.from({ length: c * c }, r);
+    for (let y = 0; y < n; y++) { const fy = (y / n) * c, y0 = fy | 0, ty = fy - y0, sy = ty * ty * (3 - 2 * ty), a = y0 * c, b = ((y0 + 1) % c) * c; for (let x = 0; x < n; x++) { const fx = (x / n) * c, x0 = fx | 0, tx = fx - x0, sx = tx * tx * (3 - 2 * tx), x1 = (x0 + 1) % c; out[y * n + x] += amp * ((g[a + x0] * (1 - sx) + g[a + x1] * sx) * (1 - sy) + (g[b + x0] * (1 - sx) + g[b + x1] * sx) * sy); } }
+    tot += amp; amp *= 0.5;
+  }
+  for (let i = 0; i < out.length; i++) out[i] /= tot; return out;
+}
+/** Carte de normales à partir d'une hauteur h (n x n), répétable. */
+export function normalFrom(h, n, k) {
+  const c = canvas(n), x = c.getContext('2d'), d = x.createImageData(n, n), w = i => (i + n) % n;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const dx = (h[j * n + w(i + 1)] - h[j * n + w(i - 1)]) * k, dy = (h[w(j + 1) * n + i] - h[w(j - 1) * n + i]) * k, l = 1 / Math.hypot(dx, dy, 1), q = (j * n + i) * 4; d.data[q] = (-dx * l * 0.5 + 0.5) * 255; d.data[q + 1] = (dy * l * 0.5 + 0.5) * 255; d.data[q + 2] = (l * 0.5 + 0.5) * 255; d.data[q + 3] = 255; }
+  x.putImageData(d, 0, 0); return c;
+}
+export function wrap(c, rx = 1, ry = rx, color = false) { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 8; if (color) t.colorSpace = THREE.SRGBColorSpace; return t; }
+export const fabricNormal = () => once('fab', () => { const n = 128, h = new Float32Array(n * n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) h[y * n + x] = Math.sin((x / n) * 50.265) * Math.sin((y / n) * 50.265) * 0.5 + Math.sin(((x + y) / n) * 100.53) * 0.25; return wrap(normalFrom(h, n, 1.1), 40); });
+export const skinNormal = () => once('skn', () => wrap(normalFrom(noise(256, 32, 5, 3), 256, 3.5), 14));
+
+/** Fabrique {map, normalMap, roughnessMap} depuis une fonction (x, y, bruits) -> [r, v, b, hauteur, rugosité]. */
+export function surface(key, n, fn, bump = 3) {
+  return once(key, () => {
+    const c = canvas(n), r = canvas(n), cx = c.getContext('2d'), rx = r.getContext('2d'), a = cx.createImageData(n, n), b = rx.createImageData(n, n), h = new Float32Array(n * n);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = y * n + x, q = i * 4, v = fn(x, y, i); a.data[q] = v[0]; a.data[q + 1] = v[1]; a.data[q + 2] = v[2]; h[i] = v[3]; b.data[q] = b.data[q + 1] = b.data[q + 2] = v[4] * 255; a.data[q + 3] = b.data[q + 3] = 255; }
+    cx.putImageData(a, 0, 0); rx.putImageData(b, 0, 0); return { c, n: normalFrom(h, n, bump), r };
+  });
+}
+export function surfaceMat(s, rx, ry, o = {}) { return new THREE.MeshStandardMaterial({ map: wrap(s.c, rx, ry, true), normalMap: wrap(s.n, rx, ry), roughnessMap: wrap(s.r, rx, ry), roughness: 1, ...o }); }
+const hex = h => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+
+export const planks = base => surface('pl' + base, 1024, (() => {
+  const [R, G, B] = hex(base), g = noise(1024, 8, 11, 5), f = noise(1024, 64, 3, 3), r = rng(91), rows = 8, tone = Array.from({ length: 64 }, () => 0.78 + r() * 0.36), sh = Array.from({ length: rows }, () => (r() * 1024) | 0);
+  return (x, y) => { const row = (y / 128) | 0, xx = (x + sh[row]) % 1024, k = (xx / 512) | 0, id = row * 2 + k, ey = Math.min(y % 128, 128 - (y % 128)), ex = Math.min(xx % 512, 512 - (xx % 512)), gap = Math.min(ey, ex); const sx = (x + id * 97) & 1023, sy = (y * 7 + id * 151) & 1023, gr = g[(((y * 5 + id * 211) & 1023) * 1024) + ((sx >> 1))], fi = f[sy * 1024 + (sx >> 3)], ring = 0.5 + 0.5 * Math.sin(gr * 38 + y * 0.06), t = tone[id] * (0.86 + ring * 0.13 + (fi - 0.5) * 0.22), e = gap < 2 ? 0.35 : gap < 5 ? 0.8 : 1; return [R * t * e, G * t * e * (0.98 + 0.02 * tone[id]), B * t * e * (0.94 + ring * 0.06), Math.min(gap, 6) / 6 + ring * 0.05 + fi * 0.05, 0.42 + ring * 0.16 + (gap < 3 ? 0.35 : 0)]; };
+})(), 3);
+export const bricks = base => surface('br' + base, 512, (() => {
+  const [R, G, B] = hex(base), g = noise(512, 16, 21, 4), f = noise(512, 128, 9, 2), r = rng(5), tone = Array.from({ length: 64 }, () => [0.74 + r() * 0.4, 0.9 + r() * 0.2]);
+  return (x, y, i) => { const row = (y / 64) | 0, xx = (x + (row % 2) * 64) % 512, k = (xx / 128) | 0, [t, u] = tone[row * 4 + k], w = (g[i] - 0.5) * 7, d = Math.min(xx % 128, 128 - (xx % 128), y % 64, 64 - (y % 64)) + w, m = Math.max(0, Math.min(1, (d - 3) / 4)), n = 0.86 + g[i] * 0.2 + (f[i] - 0.5) * 0.24; const mo = 176 * (0.85 + f[i] * 0.25); return [mo * (1 - m) + R * t * n * m, mo * 0.94 * (1 - m) + G * t * u * n * m, mo * 0.86 * (1 - m) + B * t * u * n * m, m + g[i] * 0.35 * m + f[i] * 0.16, 0.92 - m * 0.08]; };
+})(), 3.2);
+export const wood = base => surface('wd' + base, 512, (() => { const [R, G, B] = hex(base), g = noise(512, 4, 31, 5), f = noise(512, 64, 13, 2); return (x, y) => { const w = g[((y >> 0) & 511) * 512 + (x >> 2)], q = 0.5 + 0.5 * Math.sin(w * 46 + y * 0.09), fi = f[y * 512 + (x >> 4)], t = 0.8 + q * 0.18 + (fi - 0.5) * 0.24; return [R * t, G * t, B * t * (0.93 + q * 0.07), q * 0.12 + fi * 0.2, 0.44 + q * 0.14]; }; })(), 1.4);
+export const leatherTex = () => surface('lea', 512, (() => { const a = noise(512, 40, 3, 2), b = noise(512, 6, 8, 3); return (x, y, i) => { const c = Math.abs(a[i] - 0.5) * 2, t = 205 + b[i] * 50 - (1 - Math.min(1, c * 5)) * 26; return [t, t, t, Math.min(1, c * 4), 0.38 + (1 - Math.min(1, c * 5)) * 0.22]; }; })(), 1.5);
+export const plaster = () => surface('pla', 512, (() => { const a = noise(512, 10, 17, 5), b = noise(512, 90, 6, 2); return (x, y, i) => { const t = 236 + a[i] * 16 + (b[i] - 0.5) * 8; return [t, t, t, a[i] * 0.7 + b[i] * 0.3, 0.88]; }; })(), 1.6);
+export const concrete = () => surface('con', 512, (() => { const a = noise(512, 8, 41, 5), b = noise(512, 128, 2, 2); return (x, y, i) => { const e = Math.min(x, 512 - x, y, 512 - y), k = e < 4 ? 0.62 : 1, t = (178 + a[i] * 46 + (b[i] - 0.5) * 26) * k; return [t, t * 0.98, t * 0.94, a[i] * 0.4 + b[i] * 0.3 + Math.min(e, 6) / 6, 0.9]; }; })(), 2);
+export const asphalt = () => surface('asp', 512, (() => { const a = noise(512, 6, 4, 3), b = noise(512, 170, 12, 1); return (x, y, i) => { const t = 66 + a[i] * 22 + (b[i] - 0.5) * 34; return [t, t, t * 1.04, b[i], 0.95]; }; })(), 2.4);
