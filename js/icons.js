@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { group, box, cyl, M, flat, tube, plane } from './kit.js';
 import * as I from './items.js';
 import { makePerson } from './people.js';
+import { goodie } from './goth.js';
+import { GOODIES } from './state.js';
 
 let rn, sc, cam; const memo = new Map(), N = 384;
 export function initIcons(renderer, env) {
@@ -18,7 +20,9 @@ function snap(o, yaw, pitch, fit = 1, target) {
 }
 const lay = (g, o, rz, x = 0, y = 0, z = 0) => { o.rotation.z = rz; o.position.set(x, y, z); return g; };
 const BUILD = {
-  aiguilles: g => { I.needleBox(g); for (const [w, x, z, r] of [[0, -0.018, 0.075, 1.35], [1, 0.040, 0.082, 1.75]]) { const c = I.cartridge(g, !!w, x, 0.0115 * 1.25, z); c.scale.setScalar(1.25); c.rotation.set(0, 0, r); } return [-0.42, 0.34, 1.12]; },
+  tracer: g => { I.needleBox(g); for (const [x, z, r] of [[-0.018, 0.075, 1.35], [0.045, 0.085, 1.75]]) { const c = I.cartridge(g, false, x, 0.0145, z); c.scale.setScalar(1.25); c.rotation.set(0, 0, r); } return [-0.42, 0.34, 1.12]; },
+  remplir: g => { I.needleBox(g, 0, 0, 0, true); for (const [x, z, r] of [[-0.018, 0.075, 1.35], [0.045, 0.085, 1.75]]) { const c = I.cartridge(g, true, x, 0.0145, z); c.scale.setScalar(1.25); c.rotation.set(0, 0, r); } return [-0.42, 0.34, 1.12]; },
+  stencil: g => { I.stencilPack(g); I.sheet(g, 0.06, 0, 0.09).rotation.y = -0.5; return [0.35, 0.85, 1.1]; }, pack: g => { I.carton(g, '#17151f', 'COMPLET', 5); return [0.6, 0.35, 1.1]; },
   noir: g => { I.inkBottle(g, '#17151f'); return [0.12, 0.16, 0.92]; },
   couleur: g => { ['#c8262f', '#e8ae17', '#2b5fb8', '#2f8f4e'].forEach((c, i) => I.inkBottle(g, c, -0.075 + i * 0.05, 0, i % 2 ? 0.03 : -0.02)); return [0.06, 0.24, 1.14]; },
   creme: g => { I.cream(g, 0, 0, 0, true); return [0.12, 0.5, 1]; },
@@ -30,7 +34,8 @@ const BUILD = {
   tapis: g => { const r = rugMesh(g, 2.4, 1.6); r.position.y = 0; return [0.5, 0.75, 0.9]; },
   affiches: g => { I.frame(g, [0, 1, 13, 14]); return [0.35, 0.05, 0.92]; },
   liner: g => { lay(g, I.cartridge(g, false), -0.7); return [0.2, 0.1, 1.15]; }, magnum: g => { lay(g, I.cartridge(g, true), -0.7); return [0.2, 0.1, 1.15]; },
-  chiffon: g => { I.towels(g); return [0.15, 0.36, 0.95]; }, savon: g => { I.spray(g); return [0.42, 0.10, 0.9]; }, pedale: g => { I.pedal(g); return [0.6, 0.6, 1.15]; }, gants: g => { I.gloves(g); return [0.32, 0.52, 0.98]; },
+  papier: g => { I.towels(g); return [0.15, 0.36, 0.95]; }, savon: g => { I.spray(g); return [0.42, 0.10, 0.9]; }, gants: g => { I.gloves(g); return [0.32, 0.52, 0.98]; },
+  ...Object.fromEntries(Object.keys(GOODIES).map(k => [k, g => { goodie(g, k); return [0.5, k === 'chauves' ? -0.2 : 0.16, 0.98]; }])),
   godet: g => { I.cap(g, '#17151f'); return [0.3, 0.7, 1]; },
   local0: g => building(g, 1), local1: g => building(g, 2), local2: g => building(g, 3),
 };
@@ -39,10 +44,10 @@ export function neonHeart(p) {
   const n = group(p), a = M.glow('#ff5f86', 1.7), b = M.glow('#74efe2', 1.5); tube(n, [[0, -0.42, 0], [-0.32, -0.12, 0], [-0.45, 0.16, 0], [-0.28, 0.36, 0], [-0.06, 0.27, 0], [0, 0.14, 0], [0.06, 0.27, 0], [0.28, 0.36, 0], [0.45, 0.16, 0], [0.32, -0.12, 0]], 0.016, a, true, 90); tube(n, [[-0.8, -0.28, 0.02], [-0.4, -0.1, 0.02], [0.4, 0.18, 0.02], [0.8, 0.34, 0.02]], 0.014, b); tube(n, [[0.62, 0.38, 0.02], [0.8, 0.34, 0.02], [0.72, 0.18, 0.02]], 0.014, b, false, 12); for (const x of [-0.3, 0.3]) cyl(n, 0.006, 0.006, 0.08, M.steel(), x, 0, -0.03).rotation.x = Math.PI / 2; n.traverse(o => { o.castShadow = false; }); return n;
 }
 export function rugMesh(p, w, h) {
-  const c = document.createElement('canvas'); c.width = 768; c.height = 512; const x = c.getContext('2d'); x.fillStyle = '#8e2b2b'; x.fillRect(0, 0, 768, 512); for (const [i, k] of [[14, '#e8d5ae'], [22, '#1f5a5c'], [46, '#e8d5ae'], [52, '#a83a34']]) { x.fillStyle = k; x.fillRect(i, i, 768 - i * 2, 512 - i * 2); }
-  for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) { const a = 128 + i * 128, b = 128 + j * 128; for (const [r, k] of [[60, '#e8d5ae'], [54, '#1f5a5c'], [40, '#d99a2f'], [28, '#8e2b2b'], [14, '#e8d5ae']]) { x.fillStyle = k; x.beginPath(); x.moveTo(a, b - r); x.lineTo(a + r, b); x.lineTo(a, b + r); x.lineTo(a - r, b); x.fill(); } }
+  const c = document.createElement('canvas'); c.width = 768; c.height = 512; const x = c.getContext('2d'); x.fillStyle = '#5c1730'; x.fillRect(0, 0, 768, 512); for (const [i, k] of [[14, '#cdbb98'], [22, '#1c1826'], [46, '#cdbb98'], [52, '#3d2160']]) { x.fillStyle = k; x.fillRect(i, i, 768 - i * 2, 512 - i * 2); }
+  for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) { const a = 128 + i * 128, b = 128 + j * 128; for (const [r, k] of [[60, '#cdbb98'], [54, '#1c1826'], [40, '#7a1c34'], [28, '#5c1730'], [14, '#cdbb98']]) { x.fillStyle = k; x.beginPath(); x.moveTo(a, b - r); x.lineTo(a + r, b); x.lineTo(a, b + r); x.lineTo(a - r, b); x.fill(); } }
   x.globalAlpha = 0.1; for (let i = 0; i < 512; i += 3) { x.fillStyle = i % 2 ? '#000' : '#fff'; x.fillRect(0, i, 768, 1); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  const g = group(p); box(g, w, 0.012, h, flat('#7a2626', { roughness: 1 }), 0, 0.006, 0, 0.004); const m = plane(g, w - 0.01, h - 0.01, new THREE.MeshStandardMaterial({ map: t, roughness: 1 }), 0, 0.0125, 0); m.rotation.x = -Math.PI / 2; for (const s of [-1, 1]) for (let i = 0; i < 26; i++) box(g, 0.05, 0.004, 0.012, flat('#e8d5ae', { roughness: 1 }), s * (w / 2 + 0.022), 0.003, -h / 2 + 0.03 + i * ((h - 0.06) / 25), 0); return g;
+  const g = group(p); box(g, w, 0.012, h, flat('#2a1420', { roughness: 1 }), 0, 0.006, 0, 0.004); const m = plane(g, w - 0.01, h - 0.01, new THREE.MeshStandardMaterial({ map: t, roughness: 1 }), 0, 0.0125, 0); m.rotation.x = -Math.PI / 2; for (const s of [-1, 1]) for (let i = 0; i < 26; i++) box(g, 0.05, 0.004, 0.012, flat('#cdbb98', { roughness: 1 }), s * (w / 2 + 0.022), 0.003, -h / 2 + 0.03 + i * ((h - 0.06) / 25), 0); return g;
 }
 export function icon(k) { if (!memo.has(k)) { const g = group(null), a = BUILD[k](g); memo.set(k, snap(g, ...a)); } return memo.get(k); }
 export function portrait(look) { const p = makePerson({ ...look }); p.pose = 'stand'; p.blink = 9; for (let i = 0; i < 30; i++) { p.t = 1; p.blink = 9; p.update(0.05); } const y = p.head.getWorldPosition(new THREE.Vector3()); y.y += 0.085; y.z += 0.02; const u = snap(p.root, 0.35, 0.03, 0.24, y); p.dispose(); return u; }

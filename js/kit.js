@@ -1,7 +1,7 @@
 // Briques de modélisation : formes de base, tournage, fusion des objets fixes.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from '../vendor/RoundedBoxGeometry.js';
-import { surfaceMat, wood, leatherTex, plaster, concrete, bricks, planks, asphalt, painted, canvas } from './textures.js';
+import { surfaceMat, wood, leatherTex, plaster, concrete, bricks, planks, asphalt, painted, canvas, damask, checker, cobbles } from './textures.js';
 
 const mats = new Map();
 export const memoMat = (k, f) => { if (!mats.has(k)) mats.set(k, f()); return mats.get(k); };
@@ -17,6 +17,8 @@ export const M = {
   bricks: (c = '#b5654a') => tiled('b' + c, () => bricks(c), 0.95, {}),
   plaster: (c = '#efe4d0') => tiled('pl' + c, plaster, 1.6, { color: c }),
   concrete: (c = '#ffffff') => tiled('c' + c, concrete, 1.2, { color: c }),
+  damask: (a, b) => tiled('dm' + a + b, () => damask(a, b), 1.25, { envMapIntensity: 0.9 }), checker: (a = '#d8cfc2', b = '#1c1922') => tiled('ck' + a + b, () => checker(a, b), 1.6, { envMapIntensity: 1.2 }), cobbles: (c = '#7a7480') => tiled('cb' + c, () => cobbles(c), 1.9, {}),
+  velvet: c => memoMat('vv' + c, () => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.85, sheen: 1, sheenRoughness: 0.35, sheenColor: new THREE.Color(c).lerp(new THREE.Color('#ffffff'), 0.35) })), gold: () => flat('#b08a4a', { metalness: 0.95, roughness: 0.34 }), iron: () => flat('#2b2932', { metalness: 0.7, roughness: 0.45 }), bone: () => flat('#e2d6bd', { roughness: 0.55 }), wax: (c = '#efe4cc') => memoMat('wx' + c, () => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.4, sheen: 0.5, sheenColor: new THREE.Color('#ffb060'), emissive: '#5a2a0a', emissiveIntensity: 0.35 })),
   asphalt: () => tiled('as', asphalt, 2.2, {}),
   leather: (c = '#a53a32') => tiled('l' + c, leatherTex, 0.32, { color: c, envMapIntensity: 1.1 }),
   steel: () => flat('#d3d8df', { metalness: 0.9, roughness: 0.26 }), chrome: () => flat('#eef1f5', { metalness: 1, roughness: 0.1 }), brass: () => flat('#d2a24c', { metalness: 0.9, roughness: 0.28 }),
@@ -29,10 +31,10 @@ export const M = {
 export const detail = { k: 1 }; const seg_ = s => Math.max(12, Math.round(s * detail.k));
 const geo = new Map(); const G = (k, f) => { if (!geo.has(k)) geo.set(k, f()); return geo.get(k); };
 function put(g, m, p, x, y, z) { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; p.add(o); return o; }
-export const box = (p, w, h, d, m, x = 0, y = 0, z = 0, r = 0.01) => put(G(`b${w},${h},${d},${r}`, () => (r ? new RoundedBoxGeometry(w, h, d, r > 0.03 ? 5 : r > 0.012 ? 3 : 1, Math.min(r, w / 2.01, h / 2.01, d / 2.01)) : new THREE.BoxGeometry(w, h, d))), m, p, x, y, z);
+export const box = (p, w, h, d, m, x = 0, y = 0, z = 0, r = 0.01) => put(G(`b${w},${h},${d},${r},${detail.k < 0.55}`, () => (r && !(detail.k < 0.55 && r < 0.03) ? new RoundedBoxGeometry(w, h, d, detail.k < 0.55 ? 1 : r > 0.03 ? 5 : r > 0.012 ? 3 : 1, Math.min(r, w / 2.01, h / 2.01, d / 2.01)) : new THREE.BoxGeometry(w, h, d))), m, p, x, y, z);
 export const cyl = (p, r0, r1, h, m, x = 0, y = 0, z = 0, s = seg_(32)) => put(G(`c${r0},${r1},${h},${s}`, () => new THREE.CylinderGeometry(r0, r1, h, s)), m, p, x, y, z);
 export const ball = (p, r, m, x = 0, y = 0, z = 0, s = seg_(28)) => put(G(`s${r},${s}`, () => new THREE.SphereGeometry(r, s, (s * 0.7) | 0)), m, p, x, y, z);
-export const torus = (p, r, t, m, x = 0, y = 0, z = 0, arc = Math.PI * 2) => put(G(`t${r},${t},${arc}`, () => new THREE.TorusGeometry(r, t, 14, 56, arc)), m, p, x, y, z);
+export const torus = (p, r, t, m, x = 0, y = 0, z = 0, arc = Math.PI * 2) => put(G(`t${r},${t},${arc},${detail.k}`, () => new THREE.TorusGeometry(r, t, Math.max(6, Math.round(14 * detail.k)), Math.max(18, Math.round(56 * detail.k)), arc)), m, p, x, y, z);
 /** Objet tourné : profil [[rayon, hauteur], ...] */
 export const lathe = (p, prof, m, x = 0, y = 0, z = 0, n = 40, s = seg_(n)) => put(G('l' + JSON.stringify(prof) + s, () => new THREE.LatheGeometry(prof.map(q => new THREE.Vector2(q[0], q[1])), s)), m, p, x, y, z);
 export const tube = (p, pts, r, m, close = false, seg = 40) => put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(q => new THREE.Vector3(...q)), close), seg, r, 10, close), m, p, 0, 0, 0);
@@ -41,6 +43,7 @@ export const group = (p, x = 0, y = 0, z = 0, ry = 0) => { const g = new THREE.G
 /** Image dessinée. */
 export function art(w, h, draw, o = {}) { const c = canvas(w, h); draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return new THREE.MeshStandardMaterial({ map: t, roughness: 0.7, ...o }); }
 export const FONT = 'ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", system-ui, sans-serif';
+export const GOTH = '"Pirata One", "UnifrakturCook", Georgia, serif';
 
 /** Fusionne les objets fixes par matière et pose les textures à l'échelle du monde. Les objets marqués userData.live restent à part. */
 export function bake(root) {

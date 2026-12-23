@@ -9,7 +9,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Point d'Encre">
-<meta name="theme-color" content="#1f7a78">
+<meta name="theme-color" content="#1b1424">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
@@ -38,18 +38,20 @@
   <div id="ref"><img id="refImg" alt=""><div><b id="refName"></b><span id="refInfo"></span></div></div>
   <div id="meters">
     <div class="m"><span>Précision</span><b id="mPrec"></b></div>
-    <div class="m"><span>Lignes</span><b id="mCov"></b></div>
+    <div class="m"><span>Tracé</span><b id="mCov"></b></div>
     <div class="m" id="mFillBox"><span>Couleur</span><b id="mFill"></b></div>
     <div class="m wide"><span>Douleur</span><i class="bar pain"><i id="mPain"></i></i></div>
   </div>
   <button id="done">Terminer</button>
   <div id="gauge"><div class="track"><i id="gOk"></i><i id="gNow"></i></div><span id="gMsg">Vitesse</span></div>
-  <button id="pedal"><i></i><b>Pédale</b><span>maintenir</span></button>
+  <div id="placeBar" hidden><span id="placeMsg"></span><div><button id="rotL" aria-label="Tourner à gauche">↺</button><button id="stick2">Coller le stencil</button><button id="rotR" aria-label="Tourner à droite">↻</button></div></div>
+  <button id="peel" hidden>Reposer le stencil</button>
   <button id="well"><span class="lvl"><i class="ic"></i><em id="wellBar"></em></span><b>Tremper</b></button>
   <div id="tools">
     <div id="caps"></div>
+    <div id="sizes"></div>
     <div class="row">
-      <button data-tool="line"><i></i>Lignes</button><button data-tool="shade"><i></i>Ombrage</button><button data-tool="fill"><i></i>Couleur</button><button data-tool="wipe"><i></i>Chiffon</button>
+      <button data-tool="line"><i></i>Tracé</button><button data-tool="shade"><i></i>Ombrage</button><button data-tool="fill"><i></i>Remplir</button><button data-tool="wipe"><i></i>Essuyer</button>
     </div>
     <div class="row zoom"><button id="zHome" aria-label="Recadrer">⌖</button><button id="zOut" aria-label="Dézoomer">−</button><button id="zIn" aria-label="Zoomer">+</button></div>
   </div>
