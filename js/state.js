@@ -5,7 +5,7 @@ export const OPEN_MIN = 9 * 60, CLOSE_MIN = 19 * 60;
 export const day0 = () => ({ income: 0, spent: 0, tattoos: 0, stars: 0, lost: 0, tips: 0, best: 0, by: 0, fans: 0 });
 const fresh = () => ({
   money: 250, xp: 0, level: 1, rep: 30, day: 1, clock: OPEN_MIN,
-  stock: { gants: 6, stencil: 6, tracer: 5, remplir: 5, noir: 5, couleur: 4, savon: 6, papier: 6, creme: 0 }, tray: { gants: 1, stencil: 1, tracer: 1, remplir: 1, noir: 1, couleur: 1, savon: 1, papier: 1 }, basket: {},
+  stock: { gants: 6, stencil: 6, tracer: 5, remplir: 5, noir: 5, couleur: 4, savon: 6, papier: 6, piercing: 4, creme: 3, bijpierce: 3, bijoux: 3 }, tray: { gants: 1, stencil: 1, tracer: 1, remplir: 1, noir: 1, couleur: 1, savon: 1, papier: 1, piercing: 1 }, basket: {},
   name: "Point d'Encre", own: {}, place: {}, streak: 0, shame: 0, redo: [], reviews: [], hist: [], shots: [],
   boxes: [], gear: { machine: 0, chaise: 0, plante: 0, neon: 0, tapis: 0, affiches: 0 },
   today: day0(),
@@ -34,6 +34,7 @@ export function load() {
       : (typeof base[k] === 'object' && !Array.isArray(base[k])) ? { ...base[k], ...d[k] } : d[k];
     if (S.stock.aiguilles !== undefined) { S.stock.tracer = S.stock.remplir = S.stock.aiguilles; delete S.stock.aiguilles; S.boxes = S.boxes.map(k => (k === 'aiguilles' ? 'tracer' : k)); }
     for (const k in S.basket) S.stock[k] += S.basket[k]; S.basket = {};
+    const st = q => { if (q && !['fineline', 'geo', 'blackwork', 'floral'].includes(q.style)) q.style = 'blackwork'; }; [...S.regulars, ...S.team, ...S.cands].forEach(st);
     if (d.skills === undefined) S.pts = Math.max(0, S.level - 1); // partie de la première version
     return true;
   } catch { return false; }
@@ -45,20 +46,23 @@ export function reset() { const o = S.opts; Object.assign(S, fresh()); S.opts = 
 export const PRODUCTS = {
   gants: { name: 'Gants nitrile', short: 'GANTS', qty: 20, price: 24, color: '#5a4a8c', shelf: 'stock', cap: 6, use: 'une paire par client' },
   stencil: { name: 'Papier stencil', short: 'STENCIL', qty: 15, price: 27, color: '#7a4fb8', shelf: 'stock', cap: 6, use: 'une feuille par pose' },
-  tracer: { name: 'Aiguilles de tracé', short: 'TRACÉ', qty: 10, price: 38, color: '#b5303c', shelf: 'stock', cap: 6, use: 'une par taille utilisée' },
-  remplir: { name: 'Aiguilles de remplissage', short: 'REMPLIR', qty: 10, price: 44, color: '#2f8a66', shelf: 'stock', cap: 6, use: 'une par taille utilisée' },
+  tracer: { name: 'Aiguilles de tracé', short: 'TRACÉ', qty: 10, price: 38, color: '#b5303c', shelf: 'stock', cap: 6, use: 'un jeu 3RL, 5RL et 9RL par client' },
+  remplir: { name: 'Aiguilles de remplissage', short: 'REMPLIR', qty: 10, price: 44, color: '#2f8a66', shelf: 'stock', cap: 6, use: 'un jeu de magnums par client' },
   noir: { name: 'Encre noire', short: 'NOIR', qty: 10, price: 42, color: '#3a3648', shelf: 'stock', cap: 6, use: 'un godet par client' },
-  couleur: { name: 'Encres couleur', short: 'COULEURS', qty: 10, price: 66, color: '#c23c6a', shelf: 'stock', cap: 6, use: 'pour les motifs en couleur' },
+  couleur: { name: 'Encres couleur', short: 'COULEURS', qty: 10, price: 66, color: '#c23c6a', shelf: 'stock', cap: 6, use: 'pour les touches de sang et de couleur' },
   savon: { name: 'Savon vert', short: 'SAVON', qty: 15, price: 22, color: '#3a9d56', shelf: 'stock', cap: 6, use: 'une dose pour nettoyer la peau' },
   papier: { name: 'Essuie-tout', short: 'PAPIER', qty: 15, price: 18, color: '#a08c6c', shelf: 'stock', cap: 6, use: 'pour essuyer savon et encre' },
+  piercing: { name: 'Kits de piercing', short: 'PIERCING', qty: 10, price: 70, color: '#7d8796', shelf: 'stock', cap: 6, use: 'aiguille creuse et bijou de pose, un par piercing' },
   creme: { name: 'Crème cicatrisante', short: 'CRÈME', qty: 8, price: 56, color: '#4fb58a', shelf: 'vitrine', sell: 15 },
-  pack: { name: 'Carton du tatoueur', short: 'COMPLET', qty: 5, price: 135, color: '#17151f', shelf: 'stock' },
+  bijpierce: { name: 'Bijoux de piercing', short: 'TITANE', qty: 8, price: 84, color: '#5f6a8c', shelf: 'vitrine', sell: 22 },
+  bijoux: { name: 'Bijoux gothiques', short: 'BIJOUX', qty: 6, price: 96, color: '#6a1a34', shelf: 'vitrine', sell: 31 },
+  pack: { name: 'Carton du tatoueur', short: 'COMPLET', qty: 5, price: 160, color: '#17151f', shelf: 'stock' },
 };
 export const SUPPLIES = Object.keys(PRODUCTS).filter(k => PRODUCTS[k].cap);
 /** Range un carton : le carton complet contient cinq unités de chaque. */
 export function unpack(k) { for (const q of k === 'pack' ? SUPPLIES : [k]) S.stock[q] += PRODUCTS[k].qty; }
 /** Ce que demande un tatouage. */
-export const needs = o => ['gants', 'stencil', 'savon', 'papier', 'tracer', 'noir', ...(o.design.fills.length ? ['remplir'] : []), ...(o.design.fills.some(f => f.c !== 'ombre') ? ['couleur'] : [])];
+export const needs = o => (o.kind === 'shop' ? [] : o.kind === 'pierce' ? ['gants', 'savon', 'papier', 'piercing'] : ['gants', 'stencil', 'savon', 'papier', 'tracer', 'noir', ...(o.design.fills.length ? ['remplir'] : []), ...(o.design.fills.some(f => f.c !== 'ombre' && f.c !== '#17151f') ? ['couleur'] : [])]);
 export const lacks = (o, from = S.tray) => needs(o).filter(k => (from[k] ?? 0) < 1);
 export const useUp = (o, from = S.tray) => { for (const k of needs(o)) from[k] = Math.max(0, from[k] - 1); };
 
@@ -103,7 +107,9 @@ export const tier = k => GEAR[k].tiers[S.gear[k]];
 export const xpNeed = l => Math.round(105 * Math.pow(l, 1.55));
 
 export function earn(n) { S.money += n; S.today.income += n; }
-export function spend(n) { if (S.money < n) return false; S.money -= n; S.today.spent += n; return true; }
+/** Un carton complet à crédit quand il n'y a plus de quoi travailler ni payer : on ne reste jamais bloqué. */
+export const credit = () => S.money < PRODUCTS.pack.price && S.money > -150 && !S.boxes.length && needs({ design: { fills: [{ c: 'ombre' }] } }).some(k => S.stock[k] + S.tray[k] + (S.basket[k] ?? 0) < 1);
+export function spend(n, tick = false) { if (S.money < n && !tick) return false; S.money -= n; S.today.spent += n; return true; }
 /** Ajoute de l'expérience ; renvoie true si un niveau est gagné. */
 export function addXP(n) {
   S.xp += n; let up = false;

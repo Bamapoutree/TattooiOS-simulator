@@ -1,7 +1,7 @@
 // Personnages : pièces sculptées (assets/people.*) assemblées sur un squelette commun.
 // Un « look » est un objet simple, sérialisable : le même look redonne toujours la même personne.
 import * as THREE from 'three';
-import { drawDesign, DESIGNS } from './designs.js';
+import { drawDesign, DESIGNS, byId } from './designs.js';
 
 const SKINS = ['#f3cdb0', '#eab994', '#d8a27a', '#b87f58', '#8e5a3a', '#6b442c', '#f8dccb', '#f1d3c4'];
 const HAIRS = ['#15121a', '#2c1c17', '#5a3322', '#9a5a2a', '#dcb671', '#b0402a', '#e6e2ea', '#6a35a8', '#d13f78', '#a3142f', '#1f7f86', '#3b4fb0'], VIVID = 6;
@@ -162,8 +162,10 @@ export function makePerson(o = {}) {
   if (L.beard) rigid('beard_' + L.beard, hair);
   // bijoux
   const put = (bone, geo, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); bone.add(o); return o; }, tor = (r, t, arc = Math.PI * 2) => new THREE.TorusGeometry(r, t, 10, 36, arc), H = B.head, hz = 0.015, own = p_ => { p_.userData.own = 1; return p_; }; void own;
+  const jewel = L => {
   if (L.ears) for (const s of [-1, 1]) { const x = 0.0815 * s, y = 0.0800; if (L.ears === 'anneaux') put(H, tor(0.0125, 0.0013), silver, x, y - 0.011, -0.006 + hz, 0, 1.2 * s); else if (L.ears === 'clou') for (const q of [0, 0.017]) put(H, new THREE.SphereGeometry(0.0028, 12, 10), silver, x + 0.001 * s, y + 0.003 + q, -0.004 + hz - q * 0.4); else { put(H, tor(0.005, 0.0008), silver, x, y - 0.004, -0.004 + hz, 0, 1.2 * s); put(H, new THREE.BoxGeometry(0.0022, 0.022, 0.0016), silver, x, y - 0.021, -0.004 + hz); put(H, new THREE.BoxGeometry(0.0020, 0.0022, 0.012), silver, x, y - 0.0165, -0.004 + hz); } }
   const nz = { m: [0.0957, 0.0967, 0.0945], f: [0.0935, 0.0945, 0.0925] }[g][L.head]; if (L.pierce === 'septum') put(H, tor(0.0040, 0.0007), silver, 0, 0.0585, nz + hz - 0.0015, 0.35); if (L.pierce === 'narine') put(H, tor(0.0032, 0.0006), silver, 0.0090, 0.0625, 0.0895 + hz, 0, 1.0); if (L.pierce === 'levre') put(H, tor(0.0036, 0.0007), silver, 0.0085, 0.0330, 0.0850 + hz, 0, 1.35); if (L.pierce === 'arcade') for (const q of [0, 0.007]) put(H, new THREE.SphereGeometry(0.0018, 10, 8), silver, 0.0500 + q * 0.5, 0.1325 + (f ? 0.005 : 0) + q, 0.0725 + hz - q * 0.3);
+  }; jewel(L);
   if (L.choker) { const c = new THREE.Group(), [y, z, rx, rz] = f ? [1.510, -0.0215, 0.0420, 0.0450] : [1.532, -0.0185, 0.0515, 0.0540], n0 = at.neck; c.position.set(0, y - n0[1], z - n0[2]); c.rotation.x = 0.16; B.neck.add(c); const C = put(c, new THREE.CylinderGeometry(1, 1.03, L.choker === 'velours' ? 0.013 : 0.016, 40, 1, true), velvet, 0, 0, 0); C.scale.set(rx, 1, rz); C.material.side = THREE.DoubleSide;
     if (L.choker === 'anneau') put(c, tor(0.0085, 0.0015), silver, 0, -0.011, rz + 0.002); else if (L.choker === 'clous') for (let i = -4; i <= 4; i++) put(c, new THREE.ConeGeometry(0.0034, 0.010, 8), silver, Math.sin(i * 0.36) * (rx + 0.004), 0, Math.cos(i * 0.36) * (rz + 0.004), Math.PI / 2, 0, -i * 0.36); else put(c, new THREE.OctahedronGeometry(0.0055), silver, 0, -0.010, rz + 0.001); }
   if (L.chain && !['hoodie', 'shirt'].includes(L.top)) { const z0 = f ? 0.098 : 0.128, y0 = f ? 0.055 : 0.062, C = [[-0.062, 0.20, 0.002], [-0.048, 0.13, z0 * 0.72], [0, y0, z0], [0.048, 0.13, z0 * 0.72], [0.062, 0.20, 0.002]]; put(B.chest, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(C.map(q => new THREE.Vector3(...q))), 40, 0.0012, 6), silver, 0, 0, 0); if (L.chain === 'croix') { put(B.chest, new THREE.BoxGeometry(0.0045, 0.034, 0.003), silver, 0, y0 - 0.018, z0 + 0.002); put(B.chest, new THREE.BoxGeometry(0.020, 0.0045, 0.003), silver, 0, y0 - 0.011, z0 + 0.002); } else if (L.chain === 'lune') put(B.chest, tor(0.0095, 0.0023, Math.PI * 1.35), silver, 0, y0 - 0.012, z0 + 0.002, 0, 0, -0.6); else { put(B.chest, new THREE.SphereGeometry(0.0085, 16, 12), silver, 0, y0 - 0.010, z0 + 0.002); put(B.chest, new THREE.BoxGeometry(0.0085, 0.007, 0.008), silver, 0, y0 - 0.019, z0 + 0.003); for (const s of [-1, 1]) put(B.chest, new THREE.SphereGeometry(0.0023, 8, 6), velvet, 0.0033 * s, y0 - 0.010, z0 + 0.0097); } }
@@ -195,8 +197,10 @@ export function makePerson(o = {}) {
     const dir = b.clone().sub(a).normalize(), c = a.lerp(b, k === 'arm' ? 0.5 : 0.42), out = k === 'shin' ? new THREE.Vector3(s, 0, 0.2) : new THREE.Vector3(s, 0, k === 'arm' ? 0.35 : 0.25); out.addScaledVector(dir, -out.dot(dir)).normalize();
     project(src, canvas, c, dir, out, k === 'arm' ? 0.115 : 0.105, 0.6);
   };
-  const sketch = (id, light) => { const d = DESIGNS.find(q => q.id === id), c = document.createElement('canvas'); c.width = c.height = 128; if (d) drawDesign(c.getContext('2d'), d, 8, 8, 112, { width: 26, ink: light ? '#f3ecdd' : '#1d2430' }); return c; };
+  const sketch = (id, light) => { const d = byId(id), c = document.createElement('canvas'); c.width = c.height = 128; if (d) drawDesign(c.getContext('2d'), d, 8, 8, 112, { ink: light ? '#f3ecdd' : '#1d2430' }); return c; };
   if (L.top === 'tee' && L.print) project(geos[`${g}_top_tee`], sketch(L.print, new THREE.Color(L.topC).getHSL({}).l < 0.42), new THREE.Vector3(0, 1.27, 0), new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, 1), 0.2, 0.9);
+  /** Pose un bijou de piercing tout de suite visible. */
+  p.pierce = look => { if (!look) return; Object.assign(L, look); jewel(look); };
   p.wearTattoo = (canvas, spot = 'avant-bras') => p.ink(canvas, spot === 'epaule' || spot === 'biceps' ? 'armL' : (spot === 'mollet' || spot === 'cheville' || spot === 'cuisse') && ['shorts', 'jupe'].includes(L.bot) ? 'shinL' : 'foreL');
   if (L.ink && !['hoodie', 'jacket', 'shirt', 'maille'].includes(L.top)) p.ink(sketch(L.ink[0]), L.ink[1]); if (L.ink2 && L.ink2[1] !== L.ink?.[1] && !['hoodie', 'jacket', 'shirt', 'maille'].includes(L.top)) p.ink(sketch(L.ink2[0]), L.ink2[1]);
 

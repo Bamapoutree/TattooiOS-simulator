@@ -120,6 +120,7 @@ export function slotBoxes() {
   return SLOTS.filter(usable).map(s => { const [x, y, z] = slotPos(s), item = S.place[s.id], r = { sol: 0.42, mur: 0.36, plafond: 0.5, table: 0.13 }[s.kind], y0 = s.kind === 'sol' ? 0 : s.kind === 'mur' ? y - r : s.kind === 'plafond' ? 2.3 : y, y1 = s.kind === 'sol' ? (item ? 1.6 : 0.25) : s.kind === 'mur' ? y + r : s.kind === 'plafond' ? 3.1 : y + 0.3; return { id: s.id, item, box: new THREE.Box3(new THREE.Vector3(x - r, y0, z - r), new THREE.Vector3(x + r, y1, z + r)) }; });
 }
 export const trayBox = () => new THREE.Box3(new THREE.Vector3(-2.45, 0.1, -2.62), new THREE.Vector3(-1.79, 1.1, -2.12));
+export function makeHeld(k) { const g = group(null); if (k === 'creme') I.cream(g).scale.setScalar(1.3); else if (k === 'bijpierce') I.jewelCard(g, 0, 0, 0, 1); else I.jewelStand(g, 0, 0, 0, 0); return bake(g); }
 export function makeBasket(load) { return bake(I.basket(null, load)); }
 export function updateTray() { if (W.tray) { scene.remove(W.tray); W.tray.traverse(o => { if (o.userData.baked) o.geometry.dispose(); }); } const [x, z] = STATIONS[0]; W.tray = group(scene, x + 0.98, 0, z - 0.62); I.trayLoad(W.tray, S.tray); bake(W.tray); }
 
@@ -178,7 +179,7 @@ function waiting(p) {
 function unit(p, x, z, ry, w, title, c) {
   const g = group(p, x, 0, z, ry), wd = M.wood('#4a2c26'), dk = M.wood('#2f1d1b'); for (const s of [-1, 1]) for (const d of [-0.18, 0.18]) box(g, 0.035, 2.1, 0.035, M.black(), (w / 2) * s, 1.05, d, 0.005); for (const y of [0.14, 0.68, 1.22, 1.76]) { box(g, w, 0.035, 0.42, wd, 0, y, 0, 0.008); box(g, w, 0.05, 0.02, dk, 0, y - 0.005, 0.212, 0.004); } box(g, w - 0.02, 1.95, 0.015, memoMat('unitback', () => { const m = M.wood('#5a3a34').clone(); m.emissive.set('#3a2030'); m.emissiveIntensity = 0.4; return m; }), 0, 1.05, -0.2, 0); for (const y of [0.14, 0.68, 1.22, 1.76]) for (const q of [-1, 1]) box(g, 0.03, 0.05, 0.36, M.brass(), (w / 2 - 0.03) * q, y - 0.035, 0, 0.004); for (const y of [0.655, 1.195, 1.735]) box(g, w - 0.1, 0.006, 0.02, M.glow('#ffe0ac', 2.0), 0, y, 0.17, 0); box(g, Math.min(w, 1.1), 0.24, 0.05, dk, 0, 2.14, 0.12, 0.01); plane(g, Math.min(w, 1.1) - 0.06, 0.19, art(560, 104, (a, W_, h) => { a.fillStyle = c; a.fillRect(0, 0, W_, h); goth(a, title, W_ / 2, h / 2 + 4, 84, '#f7e9c8'); }), 0, 2.14, 0.147); return g;
 }
-function shelves(p) { unit(p, 4.72, -3.0, -Math.PI / 2, 1.7, 'Réserve', '#3b2350'); unit(p, 4.72, -1.0, -Math.PI / 2, 1.5, 'Soins', '#6a1a34'); solid(4.74, -3.0, 0.5, 1.8); solid(4.74, -1.0, 0.5, 1.6); }
+function shelves(p) { unit(p, 4.72, -3.0, -Math.PI / 2, 1.7, 'Réserve', '#3b2350'); unit(p, 4.72, -1.0, -Math.PI / 2, 1.5, 'Soins et bijoux', '#6a1a34'); solid(4.74, -3.0, 0.5, 1.8); solid(4.74, -1.0, 0.5, 1.6); }
 
 /* ---------- Éléments mobiles ---------- */
 function door() {
@@ -193,17 +194,23 @@ function live() {
   const P = W.gearPosters = group(scene); I.frame(P, [6, 7, 8, 9, 10, 11], 0.84, 1.08, -4.965, 1.88, -0.05, Math.PI / 2); I.frame(P, [12, 13], 0.62, 0.62, -4.965, 2.1, 1.0, Math.PI / 2); I.frame(P, [15], 0.5, 0.62, -4.965, 1.85, 1.85, Math.PI / 2, '#8a6a34'); I.frame(P, [14], 0.5, 0.62, -4.965, 1.85, 2.55, Math.PI / 2, '#8a6a34'); I.frame(P, [13, 9, 12, 14], 0.8, 0.8, 4.965, 2.0, 2.85, -Math.PI / 2);
 }
 /** Rangement de la réserve : deux produits par rangée, chacun dans sa case étiquetée. */
-const ROWS = [['gants', 'stencil', 1.7775], ['tracer', 'remplir', 1.2375], ['noir', 'couleur', 0.6975], ['savon', 'papier', 0.1575]];
-export const CELLS = ROWS.flatMap(([a, b, y]) => [a, b].map((kind, i) => { const z = -3 + (i ? 0.42 : -0.42); return { kind, box: new THREE.Box3(new THREE.Vector3(4.46, y - 0.04, z - 0.41), new THREE.Vector3(4.98, y + 0.44, z + 0.41)) }; }));
+const ROWS = [[1.7775, 'gants', 'stencil'], [1.2375, 'tracer', 'remplir'], [0.6975, 'noir', 'couleur'], [0.1575, 'savon', 'piercing', 'papier']], cellX = (i, n) => (n === 3 ? (i - 1) * 0.56 : i ? 0.42 : -0.42);
+export const CELLS = ROWS.flatMap(([y, ...ks]) => ks.map((kind, i) => { const z = -3 + cellX(i, ks.length), w = ks.length === 3 ? 0.275 : 0.41; return { kind, box: new THREE.Box3(new THREE.Vector3(4.46, y - 0.04, z - w), new THREE.Vector3(4.98, y + 0.44, z + w)) }; }));
+/** Rayon de vente : un article par étagère. */
+const GOODS = [['creme', 1.24], ['bijpierce', 0.70], ['bijoux', 0.16]];
+export const RAYON = GOODS.map(([kind, y]) => ({ kind, box: new THREE.Box3(new THREE.Vector3(4.46, y - 0.05, -1.72), new THREE.Vector3(4.98, y + 0.42, -0.28)) }));
 /** Unités par article exposé, colonnes, pas en x, pas en z, étages. */
-const SHOW = { gants: [5, 3, 0.25, 0, 3, 0.077], stencil: [4, 4, 0.19, 0, 5, 0.031], tracer: [2, 5, 0.15, 0.10, 2, 0.099], remplir: [2, 5, 0.15, 0.10, 2, 0.099], noir: [1, 9, 0.082, 0.085, 1, 0], couleur: [1, 9, 0.082, 0.085, 1, 0], savon: [2, 7, 0.105, 0.11, 1, 0], papier: [3, 5, 0.15, 0.14, 1, 0] };
+const SHOW = { gants: [5, 3, 0.25, 0, 3, 0.077], stencil: [4, 4, 0.19, 0, 5, 0.031], tracer: [2, 5, 0.15, 0.10, 2, 0.099], remplir: [2, 5, 0.15, 0.10, 2, 0.099], noir: [1, 9, 0.082, 0.085, 1, 0], couleur: [1, 9, 0.082, 0.085, 1, 0], savon: [2, 5, 0.105, 0.11, 1, 0], papier: [3, 3, 0.15, 0.14, 1, 0], piercing: [2, 3, 0.15, 0.12, 2, 0.071] };
 export function updateStock() {
   detail.k = 0.6; for (const g of [W.stock, W.vitrine]) { g.traverse(o => { if (o.userData.baked) o.geometry.dispose(); }); g.clear(); }
-  for (const [a, b, y] of ROWS) [a, b].forEach((k, i) => {
-    const cx = i ? 0.42 : -0.42, [u, cols, dx, dz, lev, dy] = SHOW[k], n = Math.min(Math.ceil(S.stock[k] / u), cols * (dz ? 2 : 1) * lev); const per = cols * lev; for (let q = 0; q < n; q++) { const c = ((q / lev) | 0) % cols, l = q % lev, d = (q / per) | 0; I.retail[k](W.stock, cx + (c - (cols - 1) / 2) * dx, y + l * dy, (dz ? 0.10 : 0.04) - d * dz, q); }
+  for (const [y, ...ks] of ROWS) ks.forEach((k, i) => {
+    const cx = cellX(i, ks.length), [u, cols, dx, dz, lev, dy] = SHOW[k], n = Math.min(Math.ceil(S.stock[k] / u), cols * (dz ? 2 : 1) * lev); const per = cols * lev; for (let q = 0; q < n; q++) { const c = ((q / lev) | 0) % cols, l = q % lev, d = (q / per) | 0; I.retail[k](W.stock, cx + (c - (cols - 1) / 2) * dx, y + l * dy, (dz ? 0.10 : 0.04) - d * dz, q); }
     const lb = plane(W.stock, 0.34, 0.042, memoMat('et' + k, () => art(680, 84, (c, w, h) => { c.fillStyle = '#e2d6bd'; c.fillRect(0, 0, w, h); c.fillStyle = PRODUCTS[k].color; c.fillRect(0, 0, 18, h); goth(c, PRODUCTS[k].name, w / 2 + 8, h / 2 + 2, 62, '#1d1826'); })), cx, y - 0.022, 0.224); lb.receiveShadow = false;
   });
-  for (let i = 0; i < Math.min(S.stock.creme, 24); i++) I.cream(W.vitrine, -0.58 + (i % 8) * 0.165, 1.24 - ((i / 8) | 0) * 0.54, 0.08).scale.setScalar(1.5); detail.k = 1; bake(W.stock); if (S.stock.creme) bake(W.vitrine);
+  GOODS.forEach(([k, y]) => {
+    const n = Math.min(S.stock[k], k === 'creme' ? 16 : k === 'bijpierce' ? 14 : 8); for (let i = 0; i < n; i++) { if (k === 'creme') I.cream(W.vitrine, -0.58 + (i % 8) * 0.165, y, 0.1 - ((i / 8) | 0) * 0.13).scale.setScalar(1.4); else if (k === 'bijpierce') I.jewelCard(W.vitrine, -0.57 + (i % 7) * 0.19, y, 0.1 - ((i / 7) | 0) * 0.13, i); else I.jewelStand(W.vitrine, -0.58 + i * 0.166, y, 0.03, i); }
+    const lb = plane(W.vitrine, 0.42, 0.046, memoMat('ry' + k, () => art(760, 84, (c, w, h) => { c.fillStyle = '#e2d6bd'; c.fillRect(0, 0, w, h); c.fillStyle = PRODUCTS[k].color; c.fillRect(0, 0, 18, h); goth(c, `${PRODUCTS[k].name}, dès ${{ creme: 15, bijpierce: 18, bijoux: 26 }[k]} €`, w / 2 + 8, h / 2 + 2, 54, '#1d1826'); })), 0, y - 0.022, 0.224); lb.receiveShadow = false;
+  }); detail.k = 1; bake(W.stock); bake(W.vitrine);
 }
 export function updateGear() { W.gearPlants.visible = !!S.gear.plante; W.gearRug.visible = !!S.gear.tapis; W.gearNeon.visible = !!S.gear.neon; W.gearPosters.visible = !!S.gear.affiches; W.gearNeon.position.set(-2.9, 2.1, backZ() + 0.09); }
 export function refit() { buildRoom(); updateGear(); }

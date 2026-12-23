@@ -25,6 +25,7 @@ const BUILD = {
   stencil: g => { I.stencilPack(g); I.sheet(g, 0.06, 0, 0.09).rotation.y = -0.5; return [0.35, 0.85, 1.1]; }, pack: g => { I.carton(g, '#17151f', 'COMPLET', 5); return [0.6, 0.35, 1.1]; },
   noir: g => { I.inkBottle(g, '#17151f'); return [0.12, 0.16, 0.92]; },
   couleur: g => { ['#c8262f', '#e8ae17', '#2b5fb8', '#2f8f4e'].forEach((c, i) => I.inkBottle(g, c, -0.075 + i * 0.05, 0, i % 2 ? 0.03 : -0.02)); return [0.06, 0.24, 1.14]; },
+  piercing: g => { I.pierceBox(g); I.pierceBag(g, 0.05, 0, 0.08).rotation.y = -0.5; return [0.3, 0.45, 1.1]; }, bijpierce: g => { I.jewelCard(g, 0, 0, 0, 1); return [0.25, 0.1, 1.12]; }, bijoux: g => { I.jewelStand(g, 0, 0, 0, 0); I.jewelStand(g, 0.11, 0, 0.05, 1); return [0.2, 0.14, 1.12]; },
   creme: g => { I.cream(g, 0, 0, 0, true); return [0.12, 0.5, 1]; },
   machine0: g => { lay(g, I.machine(g, 0), -0.6); return [0.35, 0.12, 1]; }, machine1: g => { lay(g, I.machine(g, 1), -0.6); return [0.35, 0.12, 1]; }, machine2: g => { lay(g, I.machine(g, 2), -0.6); return [0.35, 0.12, 1]; },
   chaise0: g => { I.chair(g, 0); return [0.8, 0.28, 1.12]; }, chaise1: g => { I.chair(g, 1, '#2f6f9f'); return [0.8, 0.28, 1.12]; }, chaise2: g => { I.chair(g, 2, '#26242c'); return [0.8, 0.28, 1.12]; },
