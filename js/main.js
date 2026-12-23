@@ -46,7 +46,7 @@ function shelve(shelf) {
 }
 /* ---------- Panier : de la réserve à la desserte ---------- */
 const load_ = () => Object.values(S.basket).reduce((a, b) => a + b, 0);
-function drawBasket() { if (G.basket) { cam.remove(G.basket); G.basket = null; } if (!load_()) return; const m = G.basket = World.makeBasket(S.basket); m.position.set(0.05, -0.50, -0.72); m.rotation.set(0.32, 0, 0); cam.add(m); }
+function drawBasket() { if (G.basket) { cam.remove(G.basket); G.basket = null; } if (!load_()) return; const m = G.basket = World.makeBasket(S.basket); m.position.set(0.05, -0.40, -0.74); m.rotation.set(0.32, 0, 0); cam.add(m); }
 function take(k) {
   const p = PRODUCTS[k], room = p.cap - S.tray[k] - (S.basket[k] ?? 0), n = Math.min(room, S.stock[k]); if (n < 1) return toast(S.stock[k] ? `${p.name} : la desserte est déjà pleine.` : `${p.name} : plus rien en réserve, commande sur l'ordinateur.`);
   S.stock[k] -= n; S.basket[k] = (S.basket[k] ?? 0) + n; World.updateStock(); drawBasket(); sfx('drop'); toast(`${p.name} : ${n} dans le panier`); save();
@@ -131,9 +131,15 @@ function startTattoo(c) {
 /** Savon, puis pose du stencil, puis encre : l'interface suit. */
 function phase() { const p = G.session.phase, ink = p === 'ink'; $('tat').classList.toggle('prep', !ink); $('placeBar').hidden = p !== 'place'; document.querySelectorAll('[data-tool]').forEach(b => { b.disabled = !ink && b.dataset.tool !== 'wipe'; }); $('tools').hidden = p === 'place'; }
 function setTool(t) { if (G.session.phase !== 'ink' && t !== 'wipe') return; G.session.tool = t; G.session.last = null; drawTools(); }
+/** Vue de face d'une cartouche : faisceau rond pour le tracé, deux rangées pour le remplissage. */
+function needleDots(id, fam) {
+  const n = parseInt(id, 10), P = []; if (fam === 'tracer') { const out = n > 6 ? n - 2 : n > 4 ? n - 1 : n; for (let i = 0; i < n - out; i++) P.push([20 + (n - out > 1 ? i * 4 - 2 : 0), 10]); const r = n > 6 ? 5.6 : n > 4 ? 3.8 : 2.4; for (let i = 0; i < out; i++) P.push([20 + Math.sin(i * 6.283 / out) * r, 10 - Math.cos(i * 6.283 / out) * r]); }
+  else { const a = Math.ceil(n / 2); for (let i = 0; i < n; i++) { const top = i < a, k = top ? i : i - a, m = top ? a : n - a; P.push([20 + (k - (m - 1) / 2) * 3.6, top ? 8 : 12]); } }
+  return `<svg class="dots" viewBox="8 2 24 16">${P.map(([x, y]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.55"/>`).join('')}</svg>`;
+}
 function drawTools() {
   const s = G.session, t = s.tool, fam = t === 'line' ? 'tracer' : t === 'wipe' ? null : 'remplir'; document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === t)); $('caps').hidden = t !== 'fill'; drawCaps();
-  $('sizes').hidden = !fam || s.phase !== 'ink'; if (fam) $('sizes').innerHTML = NEEDLES[fam].map((n, i) => { const open = G.opened.has(fam + i); return `<button data-n="${i}" class="${s.size[fam] === i ? 'on' : ''}" ${!open && S.tray[fam] < 1 ? 'disabled' : ''}><i style="width:${Math.round(6 + n.r * (fam === 'tracer' ? 2.6 : 1.1))}px"></i><b>${n.id}</b><small>${fam === 'tracer' && i === bestNeedle(s.order.design) ? 'conseillée' : open ? 'ouverte' : `reste ${S.tray[fam]}`}</small></button>`; }).join('');
+  $('sizes').hidden = !fam || s.phase !== 'ink'; if (fam) $('sizes').innerHTML = NEEDLES[fam].map((n, i) => { const open = G.opened.has(fam + i); return `<button data-n="${i}" class="${s.size[fam] === i ? 'on' : ''}" ${!open && S.tray[fam] < 1 ? 'disabled' : ''}>${needleDots(n.id, fam)}<b>${n.id}</b><small>${fam === 'tracer' && i === bestNeedle(s.order.design) ? 'conseillée' : open ? 'ouverte' : `reste ${S.tray[fam]}`}</small></button>`; }).join('');
 }
 $('sizes').addEventListener('pointerdown', e => {
   const b = e.target.closest('[data-n]'); if (!b || b.disabled) return; const s = G.session, fam = s.tool === 'line' ? 'tracer' : 'remplir', i = +b.dataset.n, k = fam + i; if (!G.opened.has(k)) { if (S.tray[fam] < 1) return; S.tray[fam]--; G.opened.add(k); World.updateTray(); toast(`Cartouche ${NEEDLES[fam][i].id} ouverte, il en reste ${S.tray[fam]} sur la desserte.`); } s.size[fam] = i; s.last = null; sfx('tap'); drawTools();
@@ -334,7 +340,7 @@ let slow = 0, seen = 0;
 function adapt(ms) { if (++seen < 90 || ms > 200) return; slow += ((ms > 24 ? 1 : 0) - slow) * 0.02; if (slow > 0.75 && ratio > 1) { ratio = Math.max(1, ratio - 0.25); slow = 0; seen = 0; resize(); } }
 let tick = 0;
 /** Dans le salon, les ombres sont recalculées une image sur trois : invisible à l'œil, bien plus léger. */
-const draw = (sc, c, o) => { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = sc === tScene || tick++ % 3 === 0; post.on = S.opts.fx; post.render(sc, c, o); };
+const draw = (sc, c, o) => { renderer.shadowMap.autoUpdate = false; const lit = sc === tScene, n = tick++ % 4; if (!lit) { W.key.shadow.autoUpdate = W.sun.shadow.autoUpdate = false; if (n === 0) W.key.shadow.needsUpdate = true; if (n === 2) W.sun.shadow.needsUpdate = true; } renderer.shadowMap.needsUpdate = lit || n % 2 === 0; post.on = S.opts.fx; post.render(sc, c, o); };
 let last = performance.now();
 const TV = { radius: 0.3, glow: 0.3 };
 function frame(now) {

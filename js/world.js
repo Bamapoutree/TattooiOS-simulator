@@ -30,7 +30,9 @@ const text = (c, t, x, y, s, f = '#fff', a = 'center') => { c.fillStyle = f; c.f
 
 export function buildWorld() {
   sky(scene); scene.fog = new THREE.Fog('#b9a6b8', 16, 62);
-  lights(); const st = group(scene); city(st, scene); CITY.solids.forEach(q => solid(...q)); facade(st); bake(st); door(); const f = group(scene); reception(f); waiting(f); shelves(f); bake(f); live(); nameSign(); setName(); buildRoom(); updateStock(); updateTray(); updateGear();
+  lights(); const ct = group(scene); city(ct, scene); CITY.solids.forEach(q => solid(...q)); bake(ct); const st = group(scene); facade(st); bake(st);
+  // la lampe du salon n'éclaire pas la rue : inutile de la dessiner dans son ombre
+  ct.children.forEach(o => { o.onBeforeShadow = (r, q, cam, sc, g) => g.setDrawRange(0, sc === W.key.shadow.camera ? 0 : Infinity); o.onBeforeRender = (r, s, cam, g) => g.setDrawRange(0, Infinity); }); door(); const f = group(scene); reception(f); waiting(f); shelves(f); bake(f); live(); nameSign(); setName(); buildRoom(); updateStock(); updateTray(); updateGear();
 }
 
 function lights() {

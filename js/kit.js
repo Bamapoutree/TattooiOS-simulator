@@ -31,10 +31,10 @@ export const M = {
 export const detail = { k: 1 }; const seg_ = s => Math.max(12, Math.round(s * detail.k));
 const geo = new Map(); const G = (k, f) => { if (!geo.has(k)) geo.set(k, f()); return geo.get(k); };
 function put(g, m, p, x, y, z) { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; p.add(o); return o; }
-export const box = (p, w, h, d, m, x = 0, y = 0, z = 0, r = 0.01) => put(G(`b${w},${h},${d},${r}`, () => (r ? new RoundedBoxGeometry(w, h, d, r > 0.03 ? 5 : r > 0.012 ? 3 : 1, Math.min(r, w / 2.01, h / 2.01, d / 2.01)) : new THREE.BoxGeometry(w, h, d))), m, p, x, y, z);
+export const box = (p, w, h, d, m, x = 0, y = 0, z = 0, r = 0.01) => put(G(`b${w},${h},${d},${r},${detail.k < 0.55}`, () => (r && !(detail.k < 0.55 && r < 0.03) ? new RoundedBoxGeometry(w, h, d, detail.k < 0.55 ? 1 : r > 0.03 ? 5 : r > 0.012 ? 3 : 1, Math.min(r, w / 2.01, h / 2.01, d / 2.01)) : new THREE.BoxGeometry(w, h, d))), m, p, x, y, z);
 export const cyl = (p, r0, r1, h, m, x = 0, y = 0, z = 0, s = seg_(32)) => put(G(`c${r0},${r1},${h},${s}`, () => new THREE.CylinderGeometry(r0, r1, h, s)), m, p, x, y, z);
 export const ball = (p, r, m, x = 0, y = 0, z = 0, s = seg_(28)) => put(G(`s${r},${s}`, () => new THREE.SphereGeometry(r, s, (s * 0.7) | 0)), m, p, x, y, z);
-export const torus = (p, r, t, m, x = 0, y = 0, z = 0, arc = Math.PI * 2) => put(G(`t${r},${t},${arc}`, () => new THREE.TorusGeometry(r, t, 14, 56, arc)), m, p, x, y, z);
+export const torus = (p, r, t, m, x = 0, y = 0, z = 0, arc = Math.PI * 2) => put(G(`t${r},${t},${arc},${detail.k}`, () => new THREE.TorusGeometry(r, t, Math.max(6, Math.round(14 * detail.k)), Math.max(18, Math.round(56 * detail.k)), arc)), m, p, x, y, z);
 /** Objet tourné : profil [[rayon, hauteur], ...] */
 export const lathe = (p, prof, m, x = 0, y = 0, z = 0, n = 40, s = seg_(n)) => put(G('l' + JSON.stringify(prof) + s, () => new THREE.LatheGeometry(prof.map(q => new THREE.Vector2(q[0], q[1])), s)), m, p, x, y, z);
 export const tube = (p, pts, r, m, close = false, seg = 40) => put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(q => new THREE.Vector3(...q)), close), seg, r, 10, close), m, p, 0, 0, 0);

@@ -17,7 +17,7 @@ const fresh = () => ({
 export const WALLS = [
   { name: 'Crypte', up: '#4a3d63', fg: '#7a68a0', low: '#1f1a28', trim: '#3a2422', brick: '#6a5c6c' }, { name: 'Sang', up: '#6a1c2e', fg: '#a8485a', low: '#221419', trim: '#3a2020', brick: '#6e4a4a' },
   { name: 'Absinthe', up: '#2a5044', fg: '#5a8f74', low: '#16241f', trim: '#3a2a20', brick: '#5a625a' }, { name: 'Cendre', up: '#8f899a', fg: '#c0bac8', low: '#2c2833', trim: '#1f1a20', brick: '#7a747e' }, { name: 'Minuit', up: '#27345e', fg: '#5568a0', low: '#151a2c', trim: '#2f2622', brick: '#545a70' }];
-export const FLOORS = [{ name: 'Damier', c: '#a59b9c', d: '#211d29', kind: 'damier' }, { name: 'Chêne brûlé', c: '#5a3c2e' }, { name: 'Damier sang', c: '#7a2434', d: '#1d1922', kind: 'damier' }, { name: 'Béton ciré', c: '#8f8a94', kind: 'beton' }];
+export const FLOORS = [{ name: 'Damier', c: '#948a92', d: '#211d29', kind: 'damier' }, { name: 'Chêne brûlé', c: '#5a3c2e' }, { name: 'Damier sang', c: '#7a2434', d: '#1d1922', kind: 'damier' }, { name: 'Béton ciré', c: '#8f8a94', kind: 'beton' }];
 export const CHAIRS = [{ name: 'Sang de bœuf', c: '#7a1f2c' }, { name: 'Violet', c: '#4f2f7a' }, { name: 'Noir', c: '#2a2830' }, { name: 'Os', c: '#cfc2a8' }, { name: 'Absinthe', c: '#2f5a48' }];
 /** Locaux : back = mur du fond, posts = postes d'employés possibles. */
 export const ROOMS = [
@@ -78,13 +78,13 @@ export const GEAR = {
 };
 /** Goodies à placer dans le salon. kind : sol, mur, plafond ou table. amb : points d'ambiance. */
 export const GOODIES = {
-  cercueil: { name: 'Bibliothèque cercueil', kind: 'sol', price: 260, amb: 6 }, oscar: { name: 'Oscar le squelette', kind: 'sol', price: 190, amb: 5 }, candelabre: { name: 'Grand candélabre', kind: 'sol', price: 140, amb: 4 },
-  gargouille: { name: 'Gargouille sur socle', kind: 'sol', price: 320, amb: 7 }, chaudron: { name: 'Chaudron fumant', kind: 'sol', price: 210, amb: 5 }, trone: { name: 'Trône de velours', kind: 'sol', price: 420, amb: 8 },
-  curiosites: { name: 'Cabinet de curiosités', kind: 'sol', price: 480, amb: 9 }, tombe: { name: 'Pierre tombale', kind: 'sol', price: 150, amb: 4 }, carnivore: { name: 'Plante carnivore', kind: 'sol', price: 170, amb: 5 }, orgue: { name: 'Orgue hanté', kind: 'sol', price: 900, amb: 14 },
-  crane_belier: { name: 'Crâne de bélier', kind: 'mur', price: 130, amb: 4 }, miroir: { name: 'Miroir ogival', kind: 'mur', price: 180, amb: 5 }, pentacle: { name: 'Néon pentacle', kind: 'mur', price: 240, amb: 6 }, chauve_neon: { name: 'Néon chauve-souris', kind: 'mur', price: 220, amb: 6 },
-  vitrail: { name: 'Vitrail à la rose', kind: 'mur', price: 360, amb: 8 }, papillon: { name: 'Sphinx encadré', kind: 'mur', price: 95, amb: 3 }, ouija: { name: 'Planche ouija', kind: 'mur', price: 80, amb: 3 },
-  lustre: { name: 'Lustre à bougies', kind: 'plafond', price: 340, amb: 8 }, chauves: { name: 'Vol de chauves-souris', kind: 'plafond', price: 110, amb: 4 }, araignee: { name: 'Araignée et sa toile', kind: 'plafond', price: 120, amb: 4 }, lune: { name: 'Lune et étoiles', kind: 'plafond', price: 150, amb: 4 },
-  crane_bougie: { name: 'Crâne bougeoir', kind: 'table', price: 45, amb: 2 }, boule: { name: 'Boule de cristal', kind: 'table', price: 90, amb: 3 }, bocal: { name: 'Bocal à œil', kind: 'table', price: 60, amb: 2 }, corbeau: { name: 'Corbeau empaillé', kind: 'table', price: 110, amb: 3 },
+  cercueil: { name: 'Bibliothèque cercueil', kind: 'sol', price: 440, amb: 6 }, oscar: { name: 'Oscar le squelette', kind: 'sol', price: 320, amb: 5 }, candelabre: { name: 'Grand candélabre', kind: 'sol', price: 240, amb: 4 },
+  gargouille: { name: 'Gargouille sur socle', kind: 'sol', price: 540, amb: 7 }, chaudron: { name: 'Chaudron fumant', kind: 'sol', price: 360, amb: 5 }, trone: { name: 'Trône de velours', kind: 'sol', price: 710, amb: 8 },
+  curiosites: { name: 'Cabinet de curiosités', kind: 'sol', price: 820, amb: 9 }, tombe: { name: 'Pierre tombale', kind: 'sol', price: 260, amb: 4 }, carnivore: { name: 'Plante carnivore', kind: 'sol', price: 290, amb: 5 }, orgue: { name: 'Orgue hanté', kind: 'sol', price: 1530, amb: 14 },
+  crane_belier: { name: 'Crâne de bélier', kind: 'mur', price: 220, amb: 4 }, miroir: { name: 'Miroir ogival', kind: 'mur', price: 310, amb: 5 }, pentacle: { name: 'Néon pentacle', kind: 'mur', price: 410, amb: 6 }, chauve_neon: { name: 'Néon chauve-souris', kind: 'mur', price: 370, amb: 6 },
+  vitrail: { name: 'Vitrail à la rose', kind: 'mur', price: 610, amb: 8 }, papillon: { name: 'Sphinx encadré', kind: 'mur', price: 160, amb: 3 }, ouija: { name: 'Planche ouija', kind: 'mur', price: 140, amb: 3 },
+  lustre: { name: 'Lustre à bougies', kind: 'plafond', price: 580, amb: 8 }, chauves: { name: 'Vol de chauves-souris', kind: 'plafond', price: 190, amb: 4 }, araignee: { name: 'Araignée et sa toile', kind: 'plafond', price: 200, amb: 4 }, lune: { name: 'Lune et étoiles', kind: 'plafond', price: 260, amb: 4 },
+  crane_bougie: { name: 'Crâne bougeoir', kind: 'table', price: 80, amb: 2 }, boule: { name: 'Boule de cristal', kind: 'table', price: 150, amb: 3 }, bocal: { name: 'Bocal à œil', kind: 'table', price: 100, amb: 2 }, corbeau: { name: 'Corbeau empaillé', kind: 'table', price: 190, amb: 3 },
 };
 /** Emplacements : x et z dans la pièce ; bz : z compté depuis le mur du fond ; room : local minimum. */
 export const SLOTS = [
@@ -120,8 +120,8 @@ export const flair = () => 1 + Math.min(6, S.streak) * 0.03;
 export function aftermath(stars, price, who, redo) {
   const out = [];
   if (stars >= 4) { S.streak++; S.shame = Math.max(0, S.shame - 1); if (S.streak > 1) out.push(['ok', `Série de ${S.streak} réussites : tes prix montent de ${Math.round((flair() - 1) * 100)} %`]); } else if (stars < 3) { if (S.streak > 1) out.push(['bad', 'Ta série de réussites est perdue']); S.streak = 0; }
-  if (stars === 1) { const n = Math.round(price * 0.4); S.money -= n; S.today.spent += n; S.shame = Math.min(6, S.shame + 2); out.push(['bad', `Séance de laser à ta charge : −${n} €`], ['bad', 'La rumeur court : moins de clients pendant quelques jours']); }
-  if (stars === 2) { S.shame = Math.min(6, S.shame + 1); if (!redo) { S.redo.push(who); out.push(['mid', 'Le client reviendra demain pour une retouche gratuite']); } }
+  if (stars === 1) { const n = Math.round(price * 0.3); S.money -= n; S.today.spent += n; S.shame = Math.min(4, S.shame + 2); out.push(['bad', `Séance de laser à ta charge : −${n} €`], ['bad', 'La rumeur court : moins de clients pendant quelques jours']); }
+  if (stars === 2) { S.shame = Math.min(4, S.shame + 1); if (!redo) { S.redo.push(who); out.push(['mid', 'Le client reviendra demain pour une retouche gratuite']); } }
   if (stars === 5) { S.buzz = Math.min(6, S.buzz + 2); out.push(['ok', 'La photo circule : deux personnes de plus veulent te voir']); }
   if (redo && stars >= 4) { addRep(4); out.push(['ok', 'Retouche réussie : confiance retrouvée']); }
   const T = [[], ['Catastrophe. Je file au laser.', 'On dirait un gribouillis, fuyez.'], ['Bof, les lignes tremblent.', 'Déçu, il faudra repasser dessus.'], ['Correct, accueil sympa.', 'Propre, sans plus.'], ['Très beau travail, lignes nettes.', 'Super ambiance et tatouage réussi.'], ['Un artiste. Je suis sous le charme.', 'Parfait jusqu\'au moindre détail.']][stars];

@@ -15,21 +15,24 @@ const LIPS = ['#7a1230', '#2a1420', '#a81f3a', '#5a1f52', '#c25a62', '#b04a52'],
 const pick = a => a[(Math.random() * a.length) | 0];
 
 let data, geos = {};
-/** Ajoute après les triangles d'origine une version allégée, pour les ombres et les personnages éloignés. */
+/** Ajoute après les triangles d'origine deux versions allégées : personnages éloignés, puis ombres. */
 function addLod(g, cell) {
+  const I = g.index.array, a = thin(g, cell), b = thin(g, cell * 2.2), all = new Uint16Array(I.length + a.length + b.length); all.set(I); all.set(a, I.length); all.set(b, I.length + a.length); g.setIndex(new THREE.BufferAttribute(all, 1)); Object.assign(g.userData, { full: I.length, low: a.length, shade: b.length });
+}
+function thin(g, cell) {
   const P = g.attributes.position, N = g.attributes.normal, I = g.index.array, rep = new Uint16Array(P.count), map = new Map(), keys = [], A = g.attributes.aPart, out = [];
   for (let i = 0; i < P.count; i++) { // une cellule par orientation : les deux faces d'un tissu ne se mélangent pas
     const k = `${Math.round(P.getX(i) / cell)},${Math.round(P.getY(i) / cell)},${Math.round(P.getZ(i) / cell)},${N.getX(i) > 0 ? 1 : 0}${N.getZ(i) > 0 ? 1 : 0}`; keys[i] = k; if (!map.has(k) || A.getY(i) > A.getY(map.get(k))) map.set(k, i);
   }
   for (let i = 0; i < P.count; i++) rep[i] = map.get(keys[i]);
   for (let i = 0; i < I.length; i += 3) { const a = rep[I[i]], b = rep[I[i + 1]], c = rep[I[i + 2]]; if (a !== b && b !== c && a !== c) out.push(a, b, c); }
-  const all = new Uint16Array(I.length + out.length); all.set(I); all.set(out, I.length); g.setIndex(new THREE.BufferAttribute(all, 1)); g.userData.full = I.length; g.userData.low = out.length;
+  return out;
 }
 const camP = new THREE.Vector3(), objP = new THREE.Vector3();
 function useLod(m) {
   const near = g => g.setDrawRange(0, g.userData.full), far = g => g.setDrawRange(g.userData.full, g.userData.low);
   m.onBeforeRender = (r, s, cam, g) => { if (g.userData.full) (camP.setFromMatrixPosition(cam.matrixWorld).distanceToSquared(objP.setFromMatrixPosition(m.matrixWorld)) > 42 ? far : near)(g); };
-  m.onBeforeShadow = (r, o, cam, sc, g) => { if (g.userData.full) far(g); }; return m;
+  m.onBeforeShadow = (r, o, cam, sc, g) => { if (g.userData.full) g.setDrawRange(g.userData.full + g.userData.low, g.userData.shade); }; return m;
 }
 export async function loadPeople() {
   const url = f => new URL(`../assets/people.${f}`, import.meta.url);
@@ -46,7 +49,7 @@ export async function loadPeople() {
     if (m.b === undefined) { g.setIndex(new THREE.BufferAttribute(new Uint16Array(b, m.i, m.t * 3), 1)); g.userData.R = m.R; continue; }
     g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint8Array(b, m.b, m.v * 4), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(new Uint8Array(b, m.w, m.v * 4), 4, true));
     g.setIndex(new THREE.BufferAttribute(new Uint16Array(b, m.i, m.t * 3), 1));
-    addLod(g, name.includes('head') || name.includes('hair') || name.includes('beard') || name.includes('brow') ? 0.008 : 0.0125);
+    addLod(g, name.includes('head') || name.includes('hair') || name.includes('beard') || name.includes('brow') ? 0.0105 : 0.0165);
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.3);
   }
 }
@@ -158,7 +161,7 @@ export function makePerson(o = {}) {
   rigid('hair_' + L.style, capped ? hat : hair); if (capped) rigid('hair_dessous', hair); add(`${g}_brow`, partMat([HAIRS.indexOf(L.hair) >= VIVID ? '#241a22' : dark(L.hair, 0.7)], { roughness: 0.8 }), false);
   if (L.beard) rigid('beard_' + L.beard, hair);
   // bijoux
-  const put = (bone, geo, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = true; bone.add(o); return o; }, tor = (r, t, arc = Math.PI * 2) => new THREE.TorusGeometry(r, t, 10, 36, arc), H = B.head, hz = 0.015, own = p_ => { p_.userData.own = 1; return p_; }; void own;
+  const put = (bone, geo, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); bone.add(o); return o; }, tor = (r, t, arc = Math.PI * 2) => new THREE.TorusGeometry(r, t, 10, 36, arc), H = B.head, hz = 0.015, own = p_ => { p_.userData.own = 1; return p_; }; void own;
   if (L.ears) for (const s of [-1, 1]) { const x = 0.0815 * s, y = 0.0800; if (L.ears === 'anneaux') put(H, tor(0.0125, 0.0013), silver, x, y - 0.011, -0.006 + hz, 0, 1.2 * s); else if (L.ears === 'clou') for (const q of [0, 0.017]) put(H, new THREE.SphereGeometry(0.0028, 12, 10), silver, x + 0.001 * s, y + 0.003 + q, -0.004 + hz - q * 0.4); else { put(H, tor(0.005, 0.0008), silver, x, y - 0.004, -0.004 + hz, 0, 1.2 * s); put(H, new THREE.BoxGeometry(0.0022, 0.022, 0.0016), silver, x, y - 0.021, -0.004 + hz); put(H, new THREE.BoxGeometry(0.0020, 0.0022, 0.012), silver, x, y - 0.0165, -0.004 + hz); } }
   const nz = { m: [0.0957, 0.0967, 0.0945], f: [0.0935, 0.0945, 0.0925] }[g][L.head]; if (L.pierce === 'septum') put(H, tor(0.0040, 0.0007), silver, 0, 0.0585, nz + hz - 0.0015, 0.35); if (L.pierce === 'narine') put(H, tor(0.0032, 0.0006), silver, 0.0090, 0.0625, 0.0895 + hz, 0, 1.0); if (L.pierce === 'levre') put(H, tor(0.0036, 0.0007), silver, 0.0085, 0.0330, 0.0850 + hz, 0, 1.35); if (L.pierce === 'arcade') for (const q of [0, 0.007]) put(H, new THREE.SphereGeometry(0.0018, 10, 8), silver, 0.0500 + q * 0.5, 0.1325 + (f ? 0.005 : 0) + q, 0.0725 + hz - q * 0.3);
   if (L.choker) { const c = new THREE.Group(), [y, z, rx, rz] = f ? [1.510, -0.0215, 0.0420, 0.0450] : [1.532, -0.0185, 0.0515, 0.0540], n0 = at.neck; c.position.set(0, y - n0[1], z - n0[2]); c.rotation.x = 0.16; B.neck.add(c); const C = put(c, new THREE.CylinderGeometry(1, 1.03, L.choker === 'velours' ? 0.013 : 0.016, 40, 1, true), velvet, 0, 0, 0); C.scale.set(rx, 1, rz); C.material.side = THREE.DoubleSide;
