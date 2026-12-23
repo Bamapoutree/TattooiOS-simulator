@@ -70,14 +70,18 @@ function targets() {
   for (const s of World.slotBoxes()) t.push([s.box, s.item ? 'Changer la déco' : 'Emplacement libre', () => UI.slotPanel(s.id, refit), 2.4]);
   if (!load_()) for (const b of G.boxes) t.push([boxOf(b.m, 0.08), 'Prendre', () => pickBox(b)]);
   if (c) t.push([boxOf(c.p.root, 0.1), 'Parler', () => talk(c)]);
-  if (k) t.push([fixed.chair, 'Tatouer', () => startTattoo(k)]);
+  // un panier plein ou une desserte incomplète ne doivent jamais bloquer la séance
+  if (k) { const miss = lacks(k.order); t.push([fixed.chair, miss.length && load_() ? 'Garnir la desserte' : miss.length ? 'Il manque du matériel' : 'Tatouer', miss.length && load_() ? fillTray : miss.length ? () => shortage(k, miss) : () => startTattoo(k), 3.1, 1]); }
   return t;
 }
 const ray = new THREE.Ray(), hitP = new THREE.Vector3();
 function findTarget(nx = 0, ny = 0, reach = 3.1) {
   const v = new THREE.Vector3(nx, ny, 0.5).unproject(cam).sub(cam.position).normalize(); ray.set(cam.position, v);
   let best = null, bd = 99;
-  for (const t of targets()) { if (t[0].containsPoint(cam.position)) { best = t; break; } if (ray.intersectBox(t[0], hitP)) { const d = hitP.distanceTo(cam.position); if (d < (t[3] ?? reach) && d < bd) { bd = d; best = t; } } }
+  for (const t of targets()) { // le fauteuil est large : il passe après tout objet visé plus précisément
+    const inside = t[0].containsPoint(cam.position), hit = inside || ray.intersectBox(t[0], hitP); if (!hit) continue;
+    const d = inside ? (t[4] ? 0 : -1) : hitP.distanceTo(cam.position); if (d >= (t[3] ?? reach)) continue; const rank = d + (t[4] ? 10 : 0); if (rank < bd) { bd = rank; best = t; }
+  }
   return best;
 }
 function act(t = G.target) { if (G.mode === 'shop' && !UI.panelOpen() && t) { input.reset(); t[2](); } }
@@ -87,6 +91,12 @@ function toggleSign() {
   G.open = !G.open; World.setSign(G.open); sfx('bell');
   toast(G.open ? 'Le salon est ouvert !' : 'Le salon est fermé.');
   if (!G.open && S.clock >= CLOSE_MIN) endDay();
+}
+/** Client installé mais matériel absent : le joueur peut toujours aller se servir ou libérer le fauteuil. */
+function shortage(c, miss) {
+  const names = miss.map(k => PRODUCTS[k].name.toLowerCase()).join(', '), can = miss.every(k => S.stock[k] > 0);
+  UI.open(`<h2>Il manque du matériel</h2><p>Sur la desserte : <b>${names}</b>.</p><p>${can ? 'Tout est dans la réserve : prends-le sur les étagères et pose-le ici. Le client patiente.' : 'La réserve est vide pour une partie : commande sur l\'ordinateur, la livraison prend quelques secondes.'}</p><div class="btns"><button class="btn" data-a="close">J'y vais</button><button class="btn ghost" data-a="free">Libérer le fauteuil</button></div>`,
+    { free: () => { UI.close(); addRep(-2); S.today.lost++; toast(`${c.name} repart sans son rendez-vous.`); C.leave(c, false); } });
 }
 function refit() { World.refit(); C.syncStaff(); fixed = null; }
 function rename() { UI.namePanel(() => { World.setName(); save(); }); }
@@ -365,5 +375,5 @@ function begin() {
 
 load(); try { await Promise.all([document.fonts.load('40px "Pirata One"'), document.fonts.ready]); } catch { /* police de secours */ } World.buildWorld(); drawBasket(); C.syncStaff(); for (const k of S.boxes) addBox(k); resize(); title(); $('boot').remove();
 renderer.setAnimationLoop(frame);
-if (location.hash === '#debug') window.game = { computer, post, refit, G, S, C, T, World, me, cam, startTattoo, finishTattoo, take, fillTray, renderer, frame, endDay, UI };
+if (location.hash === '#debug') window.game = { findTarget, computer, post, refit, G, S, C, T, World, me, cam, startTattoo, finishTattoo, take, fillTray, renderer, frame, endDay, UI };
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !location.hostname.includes('claude')) navigator.serviceWorker.register('sw.js').catch(() => {});
