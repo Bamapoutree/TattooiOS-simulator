@@ -23,7 +23,7 @@ export async function loadPeople() {
     const q = new Int16Array(b, m.p, m.v * 4), nn = new Int8Array(b, m.n, m.v * 4), pos = new Float32Array(m.v * 3), nor = new Float32Array(m.v * 3), part = new Float32Array(m.v * 2), uv = new Float32Array(m.v * 2);
     for (let i = 0; i < m.v; i++) {
       for (let k = 0; k < 3; k++) { pos[i * 3 + k] = q[i * 4 + k] / m.s; nor[i * 3 + k] = nn[i * 4 + k] / 127; }
-      part[i * 2] = nn[i * 4 + 3]; part[i * 2 + 1] = q[i * 4 + 3] / 32767; uv[i * 2] = pos[i * 3] + pos[i * 3 + 2]; uv[i * 2 + 1] = pos[i * 3 + 1];
+      part[i * 2] = nn[i * 4 + 3]; part[i * 2 + 1] = name.includes('_head_') ? 0.5 + 0.5 * q[i * 4 + 3] / 32767 : q[i * 4 + 3] / 32767; uv[i * 2] = pos[i * 3] + pos[i * 3 + 2]; uv[i * 2 + 1] = pos[i * 3 + 1];
     }
     const g = geos[name] = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('aPart', new THREE.BufferAttribute(part, 2)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
@@ -93,7 +93,7 @@ export function makePerson(o = {}) {
   const leather = L.top === 'jacket', topM = partMat([leather ? '#25232b' : L.topC, leather ? '#1c1b22' : dark(L.topC, L.top === 'tee' ? 0.72 : 0.85)], leather ? { roughness: 0.42 } : { roughness: 0.92, normalMap: fabricNormal(), normalScale: new THREE.Vector2(0.3, 0.3) });
   const botM = partMat([L.botC, '#33241a', dark(L.botC, 1.35)], { roughness: 0.93, normalMap: fabricNormal(), normalScale: new THREE.Vector2(0.7, 0.7) }), shoeM = partMat([L.shoeC, L.shoe === 'boots' ? '#1c1a1f' : '#f5f1e8'], { roughness: 0.6 });
   add(`${g}_head_${g}${L.head}`, skin); add(`${g}_bust`, limb); add(`${g}_arms`, limb);
-  add(`${g}_top_${L.top}`, topM); if (leather) add(`${g}_top_tee`, partMat([L.topC, dark(L.topC, 0.75)], { roughness: 0.92 }), false);
+  add(`${g}_top_${L.top}`, topM); if (leather) add(`${g}_top_tank`, partMat([L.topC, dark(L.topC, 0.75)], { roughness: 0.92 }), false);
   add(`${g}_bot_${L.bot}`, botM); if (L.bot === 'shorts') add(`${g}_shins`, limb); add(`${g}_shoe_${L.shoe}`, shoeM);
   const capped = L.style === 'bonnet' || L.style === 'casquette', off = hy - data.headY.m;
   // les coiffures sont sculptées à la hauteur masculine
