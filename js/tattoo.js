@@ -10,7 +10,7 @@ import { M, flat, box, cyl, torus, group, bake, memoMat } from './kit.js';
 import * as I from './items.js';
 
 const RES = 1536, K = RES / 1000, FOV = 34, BLACK = '#17151f', HAND = 5;
-const TOOLS = { line: { r: 3.7, lo: 60, hi: 430, step: 1.5, cap: 3400 }, fill: { r: 15, lo: 110, hi: 950, step: 5, cap: 9000 }, shade: { r: 19, lo: 150, hi: 1100, step: 6, cap: 11000 } };
+const TOOLS = { line: { r: 3.7, lo: 60, hi: 430, step: 1.5, cap: 4200 }, fill: { r: 15, lo: 110, hi: 950, step: 5, cap: 9000 }, shade: { r: 19, lo: 150, hi: 1100, step: 6, cap: 11000 } };
 const REACH = 11;                // distance max. entre l'aiguille et le tracé pour qu'il soit encré
 const CELL = 30;                 // maille de la grille de recherche
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -168,7 +168,7 @@ export class Session {
     const st = this.st;
     if (this.tool === 'line') {
       let best = 1e9, hit = null; for (const s of near(this.bs, x, y)) { const d = (s.x - x) ** 2 + (s.y - y) ** 2; if (d < best) { best = d; hit = s; } if (d < REACH * REACH) s.ink = Math.min(1, s.ink + ink * 0.095); }
-      best = Math.sqrt(best); st.prec += clamp(1 - (best - 2.5) / 12); st.n++; this.live = best; if (hit && best < 28) { hit.ox += x - hit.x; hit.oy += y - hit.y; hit.n++; }
+      best = Math.sqrt(best); st.prec += clamp(1 - (best - 2.2) / 9); st.n++; this.live = best; if (hit && best < 28) { hit.ox += x - hit.x; hit.oy += y - hit.y; hit.n++; }
       const w = c.r * (1 + blow * 0.35) * (0.82 + 0.18 * ink); st.sp += w; st.sp2 += w * w; st.spn++;
       const o = L.line; o.fillStyle = BLACK; o.globalAlpha = 0.6 * ink * ink; o.beginPath(); o.arc(x, y, w, 0, 7); o.fill();
       if (blow > 0.25) { o.globalAlpha = 0.03 * blow; o.beginPath(); o.arc(x, y, c.r * 2.6, 0, 7); o.fill(); }
@@ -202,7 +202,7 @@ export class Session {
     if (this.dip > 0) { this.dip -= dt; if (this.dip <= 0) this.well = 1; }
     const working = this.down && this.tool !== 'wipe';
     if (!working) this.pain = clamp(this.pain - dt * 0.13);
-    if (working && this.pain > 0.72 && Math.random() < dt * (0.4 + (this.pain - 0.72) * 3)) { const a = Math.random() * 7; this.fv.set(Math.cos(a), Math.sin(a)).multiplyScalar(0.55 + this.pain * 0.5); this.st.flinches++; this.jolt = 0.7; sfx('ouch'); }
+    if (working && this.pain > 0.72 && Math.random() < dt * (0.4 + (this.pain - 0.72) * 3)) { const a = Math.random() * 7; this.fv.set(Math.cos(a), Math.sin(a)).multiplyScalar(0.35 + this.pain * 0.3); this.st.flinches++; this.jolt = 0.7; sfx('ouch'); }
     this.jolt = Math.max(0, (this.jolt ?? 0) - dt);
     this.fv.addScaledVector(this.flinch, -160 * dt).multiplyScalar(Math.exp(-dt * 9)); this.flinch.addScaledVector(this.fv, dt);
     const br = Math.sin(this.t * 1.5) * 0.0022, flat_ = this.order.spot.id === 'dos';
@@ -229,7 +229,7 @@ export class Session {
     const s = this.st, on = s.n > 0, prec = on ? this.precision : 0, cov = clamp(this.cover / 0.97), sd = s.spn ? Math.sqrt(Math.max(0, s.sp2 / s.spn - (s.sp / s.spn) ** 2)) / (s.sp / s.spn) : 0, reg = s.len ? clamp((s.ok / s.len) * 0.75 + clamp(1 - sd * 5) * 0.25) : 0;
     const drops = this.drops?.length ?? 0, care = clamp(1 - s.hurt * 0.1 - s.flinches * 0.05 - drops * 0.05), has = this.grid.length > 0, fill = has ? clamp(this.fillCover / 0.95) * (1 - clamp(s.fillN ? (s.spill / s.fillN) * 1.8 : 0)) : null, even = has ? this.even : null, shape = this.shape;
     const base = has ? prec * 0.30 + shape * 0.08 + cov * 0.20 + fill * 0.17 + even * 0.07 + reg * 0.10 + care * 0.08 : prec * 0.40 + shape * 0.10 + cov * 0.27 + reg * 0.14 + care * 0.09;
-    const total = base * (0.3 + 0.7 * cov) * (has ? 0.6 + 0.4 * clamp(this.fillCover / 0.95) : 1), stars = total >= 0.9 ? 5 : total >= 0.78 ? 4 : total >= 0.62 ? 3 : total >= 0.42 ? 2 : 1;
+    const total = base * (0.3 + 0.7 * cov) * (has ? 0.6 + 0.4 * clamp(this.fillCover / 0.95) : 1), stars = total >= 0.92 ? 5 : total >= 0.82 ? 4 : total >= 0.66 ? 3 : total >= 0.42 ? 2 : 1;
     return { total, stars, prec, shape, cov, reg, fill, even, care, drops };
   }
   /** Termine : nettoie la peau et renvoie la photo et le calque d'encre. */

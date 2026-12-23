@@ -79,7 +79,7 @@ export function clearClients() { for (const c of [...clients]) remove(clients, c
 
 /* ---------- Équipe ---------- */
 export function candidates() {
-  if (!S.cands.length || S.cands[0].day !== S.day) S.cands = Array.from({ length: 3 }, () => { const skill = clamp(0.42 + Math.random() * 0.3 + S.rep / 400, 0.4, 0.92), look = randomLook({ top: pick(['tank', 'tee', 'shirt']) }); return { day: S.day, name: look.name, look, skill, style: pick(Object.keys(STYLES)), wage: Math.round((25 + skill * skill * 95) / 5) * 5 }; });
+  if (!S.cands.length || S.cands[0].day !== S.day) S.cands = Array.from({ length: 3 }, () => { const skill = clamp(0.5 + Math.random() * 0.26 + S.rep / 500, 0.5, 0.92), look = randomLook({ top: pick(['tank', 'tee', 'shirt']) }); return { day: S.day, name: look.name, look, skill, style: pick(Object.keys(STYLES)), wage: Math.round((25 + skill * skill * 95) / 5) * 5 }; });
   return S.cands;
 }
 export function syncStaff() {
@@ -98,8 +98,8 @@ function updateStaff(dt) {
     if (!c) { const w = clients.filter(q => q.state === 'seat' && q.sit > 5 && !q.reg)[0], o = w?.order; if (w && S.stock.aiguilles > 1 && S.stock.noir > 1 && S.stock.couleur > 0) { S.stock.aiguilles--; S.stock.noir--; if (o.design.fills.length) S.stock.couleur--; assign(w, s, o.price); hooks.staffStart?.(); } continue; }
     if (c.state !== 'chair') continue;
     s.time += dt / (22 + c.order.design.diff * 6); if (s.time < 1) continue;
-    const bonus = s.t.style === c.order.design.style ? 0.1 : 0, total = clamp(s.t.skill + bonus - c.order.design.diff * 0.025 + (Math.random() - 0.5) * 0.2, 0.2, 0.98); s.job = null; s.t.skill = Math.min(0.95, s.t.skill + 0.004);
-    hooks.staffDone(s, c, { total, stars: total >= 0.9 ? 5 : total >= 0.78 ? 4 : total >= 0.62 ? 3 : total >= 0.42 ? 2 : 1 }, s.price); leave(c, total > 0.6);
+    const bonus = s.t.style === c.order.design.style ? 0.1 : 0, total = clamp(s.t.skill + 0.1 + bonus - c.order.design.diff * 0.025 + (Math.random() - 0.5) * 0.18, 0.2, 0.98); s.job = null; s.t.skill = Math.min(0.95, s.t.skill + 0.004);
+    hooks.staffDone(s, c, { total, stars: total >= 0.92 ? 5 : total >= 0.82 ? 4 : total >= 0.66 ? 3 : total >= 0.42 ? 2 : 1 }, Math.round(s.price * (total < 0.42 ? 0.3 : 0.55))); leave(c, total > 0.6);
   }
 }
 

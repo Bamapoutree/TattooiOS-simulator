@@ -25,7 +25,7 @@ export const M = {
 
 const geo = new Map(); const G = (k, f) => { if (!geo.has(k)) geo.set(k, f()); return geo.get(k); };
 function put(g, m, p, x, y, z) { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; p.add(o); return o; }
-export const box = (p, w, h, d, m, x = 0, y = 0, z = 0, r = 0.01) => put(G(`b${w},${h},${d},${r}`, () => (r ? new RoundedBoxGeometry(w, h, d, r > 0.03 ? 4 : 2, Math.min(r, w / 2.01, h / 2.01, d / 2.01)) : new THREE.BoxGeometry(w, h, d))), m, p, x, y, z);
+export const box = (p, w, h, d, m, x = 0, y = 0, z = 0, r = 0.01) => put(G(`b${w},${h},${d},${r}`, () => (r ? new RoundedBoxGeometry(w, h, d, r > 0.03 ? 4 : r > 0.012 ? 2 : 1, Math.min(r, w / 2.01, h / 2.01, d / 2.01)) : new THREE.BoxGeometry(w, h, d))), m, p, x, y, z);
 export const cyl = (p, r0, r1, h, m, x = 0, y = 0, z = 0, s = 24) => put(G(`c${r0},${r1},${h},${s}`, () => new THREE.CylinderGeometry(r0, r1, h, s)), m, p, x, y, z);
 export const ball = (p, r, m, x = 0, y = 0, z = 0, s = 20) => put(G(`s${r},${s}`, () => new THREE.SphereGeometry(r, s, (s * 0.7) | 0)), m, p, x, y, z);
 export const torus = (p, r, t, m, x = 0, y = 0, z = 0, arc = Math.PI * 2) => put(G(`t${r},${t},${arc}`, () => new THREE.TorusGeometry(r, t, 10, 36, arc)), m, p, x, y, z);

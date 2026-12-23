@@ -132,7 +132,7 @@ function waiting(p) {
 function unit(p, x, z, ry, w, title, c) {
   const g = group(p, x, 0, z, ry), wd = M.wood('#8a5630'), dk = M.wood('#5d3a22'); for (const s of [-1, 1]) for (const d of [-0.18, 0.18]) box(g, 0.035, 2.1, 0.035, M.black(), (w / 2) * s, 1.05, d, 0.005); for (const y of [0.14, 0.68, 1.22, 1.76]) { box(g, w, 0.035, 0.42, wd, 0, y, 0, 0.008); box(g, w, 0.05, 0.02, dk, 0, y - 0.005, 0.212, 0.004); } box(g, w - 0.02, 1.95, 0.015, dk, 0, 1.05, -0.2, 0); for (const y of [0.655, 1.195, 1.735]) box(g, w - 0.1, 0.006, 0.02, M.glow('#ffdca0', 1.4), 0, y, 0.17, 0); box(g, Math.min(w, 1.1), 0.24, 0.05, dk, 0, 2.14, 0.12, 0.01); plane(g, Math.min(w, 1.1) - 0.06, 0.19, art(560, 104, (a, W_, h) => { a.fillStyle = c; a.fillRect(0, 0, W_, h); text(a, title, W_ / 2, h / 2 + 4, 62, '#f7e9c8'); }), 0, 2.14, 0.147); return g;
 }
-function shelves(p) { const a = unit(p, 4.72, -3.0, -Math.PI / 2, 1.7, 'RÉSERVE', '#1f5f60'), b = unit(p, 4.72, -1.0, -Math.PI / 2, 1.5, 'SOINS', '#a53a32'); solid(4.74, -3.0, 0.5, 1.8); solid(4.74, -1.0, 0.5, 1.6); W.stockAt = a; W.vitAt = b; }
+function shelves(p) { unit(p, 4.72, -3.0, -Math.PI / 2, 1.7, 'RÉSERVE', '#1f5f60'); unit(p, 4.72, -1.0, -Math.PI / 2, 1.5, 'SOINS', '#a53a32'); solid(4.74, -3.0, 0.5, 1.8); solid(4.74, -1.0, 0.5, 1.6); }
 
 /* ---------- Éléments mobiles ---------- */
 function door() {

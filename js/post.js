@@ -39,12 +39,12 @@ export class Post {
   pass(m, to) { quad.material = m; this.r.setRenderTarget(to); this.r.render(quad, ortho); }
   render(scene, cam, { radius = 0.42, ao = 1, glow = 0.55, vig = 1 } = {}) {
     const r = this.r; if (!this.on) { r.toneMapping = THREE.NeutralToneMapping; r.setRenderTarget(null); r.render(scene, cam); return; }
-    const s = r.getDrawingBufferSize(new THREE.Vector2()); this.size(s.x, s.y); const t = this.rt, tm = r.toneMapping, ex = r.toneMappingExposure; r.toneMapping = THREE.NoToneMapping; r.setRenderTarget(t.main); r.render(scene, cam); const auto = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false;
+    const s = r.getDrawingBufferSize(new THREE.Vector2()); this.size(s.x, s.y); const t = this.rt, tm = r.toneMapping, ex = r.toneMappingExposure; r.toneMapping = THREE.NoToneMapping; r.setRenderTarget(t.main); r.render(scene, cam); 
     AO.uniforms.tD.value = t.main.depthTexture; AO.uniforms.P.value = cam.projectionMatrix; AO.uniforms.I.value = cam.projectionMatrixInverse; AO.uniforms.px.value.set(1 / s.x, 1 / s.y); AO.uniforms.R.value = radius; this.pass(AO, t.a);
     BLUR.uniforms.tD.value = t.main.depthTexture; BLUR.uniforms.nf.value.set(cam.near, cam.far); BLUR.uniforms.t.value = t.a.texture; BLUR.uniforms.d.value.set(2 / s.x, 0); this.pass(BLUR, t.b); BLUR.uniforms.t.value = t.b.texture; BLUR.uniforms.d.value.set(0, 2 / s.y); this.pass(BLUR, t.a);
     DOWN.uniforms.t.value = t.main.texture; DOWN.uniforms.px.value.set(1 / s.x, 1 / s.y); DOWN.uniforms.k.value = 1; this.pass(DOWN, t.g); DOWN.uniforms.t.value = t.g.texture; DOWN.uniforms.px.value.set(2 / s.x, 2 / s.y); DOWN.uniforms.k.value = 0; this.pass(DOWN, t.i);
     GLOW.uniforms.t.value = t.i.texture; GLOW.uniforms.d.value.set(8 / s.x, 0); this.pass(GLOW, t.j); GLOW.uniforms.t.value = t.j.texture; GLOW.uniforms.d.value.set(0, 8 / s.y); this.pass(GLOW, t.i);
     OUT.uniforms.t.value = t.main.texture; OUT.uniforms.tA.value = t.a.texture; OUT.uniforms.tG.value = t.i.texture; OUT.uniforms.ao.value = ao; OUT.uniforms.g.value = glow; OUT.uniforms.v.value = vig; OUT.uniforms.ex.value = ex; this.pass(OUT, null);
-    r.toneMapping = tm; r.shadowMap.autoUpdate = auto;
+    r.toneMapping = tm;
   }
 }

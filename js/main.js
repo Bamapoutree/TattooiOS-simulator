@@ -47,9 +47,9 @@ function shelve(shelf) {
 
 /* ---------- Interactions ---------- */
 const boxOf = (() => { const b = new THREE.Box3(); return (o, grow = 0) => b.setFromObject(o).expandByScalar(grow).clone(); })();
-let fixed;
+let fixed; const shelfBox = (z, w) => new THREE.Box3(new THREE.Vector3(4.45, 0, z - w / 2), new THREE.Vector3(5, 2.3, z + w / 2));
 function targets() {
-  fixed ??= { sign: boxOf(W.sign, 0.12), pc: new THREE.Box3(new THREE.Vector3(2.5, 1.0, 0.1), new THREE.Vector3(2.95, 1.7, 0.95)), stock: boxOf(W.stockAt), vitrine: boxOf(W.vitAt), chair: boxOf(W.chair, 0.05) };
+  fixed ??= { sign: boxOf(W.sign, 0.12), pc: new THREE.Box3(new THREE.Vector3(2.5, 1.0, 0.1), new THREE.Vector3(2.95, 1.7, 0.95)), stock: shelfBox(-3, 1.7), vitrine: shelfBox(-1, 1.5), chair: boxOf(W.chair, 0.05) };
   const t = [], c = C.atCounter(), k = C.inChair();
   if (G.carry) { t.push([fixed.stock, 'Ranger ici', () => shelve('stock')], [fixed.vitrine, 'Ranger ici', () => shelve('vitrine')]); return t; }
   t.push([fixed.sign, G.open ? 'Fermer le salon' : 'Ouvrir le salon', toggleSign], [fixed.pc, 'Ordinateur', computer]);
@@ -90,7 +90,7 @@ function talk(c) {
   }, { busy: C.chairBusy(), free: C.freeStaff() });
 }
 C.hooks.staffStart = () => World.updateStock();
-C.hooks.staffDone = (s, c, r, price) => { const { news } = C.judge(c, r, price); earn(price); addRep([0, -5, -2, 1, 2, 3][r.stars]); S.today.tattoos++; S.today.stars += r.stars; sfx('coin'); toast(`${s.t.name} : ${UI.starStr(r.stars)}, +${euro(price)}. ${news}`); save(); };
+C.hooks.staffDone = (s, c, r, price) => { const { news } = C.judge(c, r, price); earn(price); addRep([0, -3, -1, 1, 2, 3][r.stars]); S.today.tattoos++; S.today.stars += r.stars; sfx('coin'); toast(`${s.t.name} : ${UI.starStr(r.stars)}, +${euro(price)}. ${news}`); save(); };
 function endDay() {
   G.mode = 'panel'; G.open = false; World.setSign(false); C.clearClients(); S.money -= charges();
   UI.dayPanel(() => {
@@ -300,7 +300,9 @@ let hudT = false;
 /** Baisse la définition si l'appareil peine, sans toucher au rendu choisi. */
 let slow = 0, seen = 0;
 function adapt(ms) { if (++seen < 90 || ms > 200) return; slow += ((ms > 24 ? 1 : 0) - slow) * 0.02; if (slow > 0.75 && ratio > 1) { ratio = Math.max(1, ratio - 0.25); slow = 0; seen = 0; resize(); } }
-const draw = (sc, c, o) => { post.on = S.opts.fx; post.render(sc, c, o); };
+let tick = 0;
+/** Dans le salon, les ombres sont recalculées une image sur trois : invisible à l'œil, bien plus léger. */
+const draw = (sc, c, o) => { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = sc === tScene || tick++ % 3 === 0; post.on = S.opts.fx; post.render(sc, c, o); };
 let last = performance.now();
 const TV = { radius: 0.3, glow: 0.3 };
 function frame(now) {
@@ -325,5 +327,5 @@ function begin() {
 
 load(); World.buildWorld(); C.syncStaff(); for (const k of S.boxes) addBox(k); resize(); title(); $('boot').remove();
 renderer.setAnimationLoop(frame);
-if (location.hash === '#debug') window.game = { post, refit, G, S, C, T, World, me, cam, startTattoo, finishTattoo, renderer, frame, endDay, UI };
+if (location.hash === '#debug') window.game = { computer, post, refit, G, S, C, T, World, me, cam, startTattoo, finishTattoo, renderer, frame, endDay, UI };
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !location.hostname.includes('claude')) navigator.serviceWorker.register('sw.js').catch(() => {});
