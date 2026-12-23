@@ -75,7 +75,7 @@ export class Session {
     Object.assign(this, { order, skin: skinHex }); const b = this.b = body(order.spot, order.at); this.R = b.r; this.tool = prep ? 'wipe' : 'line'; this.phase = prep ? 'prep' : 'ink'; this.reveal = prep ? 0 : 1;
     this.cx = 0.5; this.cy = 0.5; this.yaw = 0; this.pain = 0; this.flinch = new THREE.Vector2(); this.fv = new THREE.Vector2(); this.t = 0; this.well = 1; this.dip = 0; this.wipes = 0;
     this.ptr = null; this.down = false; this.speed = 0; this.last = null; this.depth = 1; this.warn = ''; this.wide = 1; this.lean = null; this.size = { tracer: bestNeedle(order.design), remplir: 1 };
-    this.st = { prec: 0, n: 0, ok: 0, len: 0, spill: 0, fillN: 0, hurt: 0, wet: 0, flinches: 0, sp: 0, sp2: 0, spn: 0, fit: 0 }; this.lines = []; this.fills = []; this.samples = []; this.grid = [];
+    this.st = { prec: 0, n: 0, ok: 0, len: 0, spill: 0, fillN: 0, hurt: 0, wet: 0, flinches: 0, sp: 0, sp2: 0, spn: 0, fit: 0 }; this.lines = []; this.fills = []; this.samples = []; this.grid = []; this.tones = []; this.flats = [];
     this.colors = order.design.inks.filter(c => c !== SHADE).sort(c => (c === BLACK ? -1 : 1)); this.color = this.colors[0] ?? BLACK; this.shaded = order.design.inks.includes(SHADE); this.big = order.design.work * order.size.k; this.free = [0, 1.9, 1.6, 1.3, 1.05, 0.85][order.design.diff];
     for (const k in L) L[k].clearRect(0, 0, 1000, 1000);
     skinBase(skinHex); this.dirty = [0, 0, 1000, 1000]; dress(b, order.spot.rest);
