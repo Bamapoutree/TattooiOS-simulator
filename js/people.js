@@ -35,7 +35,7 @@ export async function loadPeople() {
 }
 
 /** Matière teintée par pièce : palette[partie] x occlusion. blush : hauteur de la tête, pour rosir les joues. */
-function partMat(palette, o = {}, blush = 0) {
+export function partMat(palette, o = {}, blush = 0) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.85, ...o }), pal = palette.map(c => new THREE.Color(c)); while (pal.length < 4) pal.push(pal[0]);
   m.onBeforeCompile = s => {
     s.uniforms.uPal = { value: pal }; s.uniforms.uBlush = { value: blush };

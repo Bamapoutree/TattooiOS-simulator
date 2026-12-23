@@ -9,10 +9,30 @@ from body import *
 from head import *
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets')
+def glove(p):
+    """Main gantée qui tient la machine : pointe en bas, manche sur l'axe y, en mètres."""
+    def finger(pts, r0, r1):
+        d = None; n = len(pts) - 1
+        for i in range(n):
+            c = cone(p, pts[i], pts[i + 1], r0 + (r1 - r0) * i / n, r0 + (r1 - r0) * (i + 1) / n); d = c if d is None else smin(d, c, .004)
+        return d
+    f = [finger([(.001, .050, -.0195), (.021, .068, -.031), (.046, .089, -.026), (.070, .088, -.014)], .0080, .0108),
+         finger([(-.001, .060, .0205), (.022, .073, .031), (.052, .070, .037), (.082, .056, .028)], .0092, .0135),
+         finger([(.0205, .043, -.004), (.040, .056, -.025), (.062, .078, -.020), (.080, .080, -.006)], .0082, .0112),
+         finger([(.031, .026, .002), (.054, .036, -.021), (.078, .062, -.014), (.090, .068, -.002)], .0078, .0105),
+         finger([(.046, .013, .010), (.068, .019, -.010), (.090, .045, -.006), (.099, .056, .006)], .0068, .0095)]
+    d = f[0]
+    for q in f[1:]: d = smin(d, q, .0035)
+    d = smin(d, ell(p, (.092, .064, .013), (.031, .023, .031)), .016); d = smin(d, cone(p, (.100, .060, .016), (.168, .058, .050), .023, .0225), .018)
+    u = (p - V(.100, .060, .016)) @ (V(.068, -.002, .034) / .076); d = d + .0009 * np.sin(u * 700) * step(.03, .05, u) * step(.11, .09, u)
+    arm = cone(p, (.168, .058, .050), (.42, .075, .185), .0215, .036); d = np.where(u > .118, d + .004, d - .0012); return smin(smax(d, u - .118, .003), arm, .001)
+def glove_part(p): return ((p - V(.100, .060, .016)) @ (V(.068, -.002, .034) / .076) > .1185).astype(np.uint8)
+
 LIMBS = ('avant-bras', 'epaule', 'mollet', 'dos', 'cotes')
 
 def job(a):
     name, kind, g, arg = a; b = Body(g); female = g == 'f'; rigid = True; part = None
+    if kind == 'glove': f = lambda p: glove(p / 5) * 5; v, n, t = mesh(f, (-.12, .02, -.26), (2.0, .62, 1.1), .0095, 9000); return name, v, n, t, ambient(f, v, n, (.04, .1, .2)), glove_part(v / 5), None, None, 1.0
     if kind == 'limb':
         f, R, lo, hi = limb(arg); v, n, t = mesh(f, lo, hi, .021 if arg != 'dos' else .024, 9000); return name, v, n, t, ambient(f, v, n, (.06, .15, .3, .5)), np.zeros(len(v), np.uint8), None, None, R
     if kind in ('top', 'bottom', 'shoes', 'arms', 'bust', 'shins'):
@@ -37,7 +57,7 @@ def job(a):
     ix = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, ix, 1); w /= np.maximum(w.sum(1, keepdims=True), 1e-6); return name, v, n, t, oc, pt, ix, w, None
 
 def main():
-    J = [(f'limb_{k}', 'limb', 'm', k) for k in LIMBS]
+    J = [(f'limb_{k}', 'limb', 'm', k) for k in LIMBS] + [('limb_gant', 'glove', 'm', None)]
     for g in 'mf':
         J += [(f'{g}_top_{k}', 'top', g, k) for k in ('tee', 'hoodie', 'jacket', 'shirt', 'tank')] + [(f'{g}_bot_{k}', 'bottom', g, k) for k in ('jeans', 'cargo', 'shorts')] + [(f'{g}_shoe_{k}', 'shoes', g, k) for k in ('sneakers', 'boots')]
         J += [(f'{g}_{k}', k, g, None) for k in ('arms', 'bust', 'shins', 'brow')] + [(f'{g}_head_{g}{i}', 'head', g, f'{g}{i}') for i in range(3)]

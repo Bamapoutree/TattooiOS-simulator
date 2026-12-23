@@ -7,9 +7,9 @@ const fresh = () => ({
   stock: { aiguilles: 5, noir: 5, couleur: 4, creme: 0 },
   boxes: [], gear: { machine: 0, chaise: 0, plante: 0, neon: 0, tapis: 0, affiches: 0 },
   today: { income: 0, spent: 0, tattoos: 0, stars: 0, lost: 0 },
-  style: { wall: 0, floor: 0, chair: 0 }, room: 0, team: [], regulars: [], buzz: 0, tech: 0,
-  best: {}, total: 0, album: [], tutoShop: 0, tutoTattoo: 0,
-  opts: { offset: true, smooth: true, sound: true, look: 1 },
+  style: { wall: 0, floor: 0, chair: 0 }, room: 0, team: [], regulars: [], buzz: 0, pts: 0, skills: { main: 0, rythme: 0, douceur: 0, charme: 0 },
+  best: {}, total: 0, album: [], cands: [], tutoShop: 0, tutoTattoo: 0,
+  opts: { offset: true, smooth: true, sound: true, fx: true, look: 1 },
 });
 
 export const WALLS = [
@@ -30,6 +30,7 @@ export function load() {
     const base = fresh();
     for (const k in base) S[k] = d[k] === undefined ? base[k]
       : (typeof base[k] === 'object' && !Array.isArray(base[k])) ? { ...base[k], ...d[k] } : d[k];
+    if (d.skills === undefined) S.pts = Math.max(0, S.level - 1); // partie de la première version
     return true;
   } catch { return false; }
 }
@@ -65,10 +66,20 @@ export function spend(n) { if (S.money < n) return false; S.money -= n; S.today.
 /** Ajoute de l'expérience ; renvoie true si un niveau est gagné. */
 export function addXP(n) {
   S.xp += n; let up = false;
-  while (S.xp >= xpNeed(S.level)) { S.xp -= xpNeed(S.level); S.level++; up = true; }
+  while (S.xp >= xpNeed(S.level)) { S.xp -= xpNeed(S.level); S.level++; S.pts++; up = true; }
   return up;
 }
 export const addRep = n => { S.rep = Math.max(0, Math.min(100, S.rep + n)); };
-export const rent = () => 30 + S.level * 10;
+export const rent = () => ROOMS[S.room].rent + S.level * 4;
+export const wages = () => S.team.reduce((a, t) => a + t.wage, 0);
+export const charges = () => rent() + wages();
+/** Techniques à améliorer avec les points gagnés à chaque niveau. */
+export const SKILLS = {
+  main: { name: 'Main sûre', desc: 'La machine tremble 15 % de moins par rang.' },
+  rythme: { name: 'Rythme', desc: 'Zone de bonne vitesse 6 % plus large par rang.' },
+  douceur: { name: 'Main légère', desc: 'La douleur monte 8 % moins vite par rang.' },
+  charme: { name: 'Bagou', desc: 'Les clients acceptent des prix 4 % plus hauts par rang.' },
+};
+export const MAXRANK = 5;
 export const euro = n => `${Math.round(n)} €`;
 export const hhmm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(Math.floor(m % 60)).padStart(2, '0')}`;
