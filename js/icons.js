@@ -1,5 +1,5 @@
 // Icônes : photos des vrais modèles 3D, prises une fois au démarrage et gardées en mémoire.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import { group, box, cyl, M, flat, tube, plane } from './kit.js';
 import * as I from './items.js';
 import { makePerson } from './people.js';

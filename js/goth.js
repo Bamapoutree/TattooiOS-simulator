@@ -1,5 +1,5 @@
 // Goodies gothiques à placer dans le salon. Chaque modèle est posé au sol, contre un mur, au plafond ou sur une table.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import { M, flat, box, cyl, ball, torus, lathe, tube, plane, group, art, memoMat, FONT, GOTH } from './kit.js';
 
 const PI = Math.PI, pill = (p, r, a, b, m) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), o = new THREE.Mesh(new THREE.CapsuleGeometry(r, d.length(), 6, 14), m); o.position.copy(A).lerp(B, 0.5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); o.castShadow = o.receiveShadow = true; p.add(o); return o; };

@@ -1,6 +1,7 @@
 // La séance de tatouage : vraie partie du corps, préparation, aiguille, encre, notation.
 // Unité de travail : 1000 unités = largeur du calque de peau (1 unité de scène 3D).
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
+import { LITE } from './device.js';
 import { geometry, tracePts, paintOps, SHADE, BLACK, NEEDLES, bestNeedle } from './designs.js';
 import { S, tier, CHAIRS } from './state.js';
 import { machine, sfx } from './audio.js';
@@ -9,7 +10,7 @@ import { skinNormal, fabricNormal, noise } from './textures.js';
 import { M, flat, box, cyl, ball, torus, group, bake, memoMat } from './kit.js';
 import * as I from './items.js';
 
-const RES = 1792, K = RES / 1000, FOV = 34, HAND = 5, INK = [0, 1.7, 2.9, 4.2]; // INK : épaisseur du tracé violet
+const RES = LITE ? 1344 : 1792, K = RES / 1000, FOV = 34, HAND = 5, INK = [0, 1.7, 2.9, 4.2]; // INK : épaisseur du tracé violet
 const TOOLS = { line: { r: 3.6, lo: 46, hi: 400, step: 1.5, cap: 4200 }, fill: { r: 15, lo: 110, hi: 950, step: 5, cap: 9000 }, shade: { r: 19, lo: 150, hi: 1100, step: 6, cap: 11000 } };
 const UP = new THREE.Vector3(0, 1, 0), qv = new THREE.Vector3(), qq = new THREE.Quaternion();
 const REACH = 6;                 // distance max. entre l'aiguille et le tracé pour qu'il soit encré
@@ -25,7 +26,7 @@ let limb, pick, pivot, rig, tilt, ring, texture, skinMat, table, rag, built = ''
 function initScene() {
   L = { out: layer(), base: layer(), guide: layer(), sheet: layer(), stencil: layer(), red: layer(), shade: layer(), color: layer(), line: layer(), puddle: layer() };
   tScene.background = new THREE.Color('#17121f'); tScene.add(new THREE.HemisphereLight('#fff1dd', '#6a4a40', 0.55));
-  const k = new THREE.SpotLight('#ffe9c9', 54, 14, 0.5, 0.7, 1.7); k.position.set(-2.6, 4.6, -1.2); k.castShadow = true; k.shadow.mapSize.set(2048, 2048); k.shadow.radius = 5; k.shadow.bias = -0.0006; k.shadow.normalBias = 0.012; k.shadow.camera.near = 1; tScene.add(k, k.target);
+  const k = new THREE.SpotLight('#ffe9c9', 54, 14, 0.5, 0.7, 1.7); k.position.set(-2.6, 4.6, -1.2); k.castShadow = true; k.shadow.mapSize.set(LITE ? 1024 : 2048, LITE ? 1024 : 2048); k.shadow.radius = 5; k.shadow.bias = -0.0006; k.shadow.normalBias = 0.012; k.shadow.camera.near = 1; tScene.add(k, k.target);
   const f = new THREE.DirectionalLight('#b48aff', 0.75); f.position.set(3, 2, 2.5); tScene.add(f);
   texture = new THREE.CanvasTexture(L.out.canvas); texture.colorSpace = THREE.SRGBColorSpace; texture.generateMipmaps = false; texture.minFilter = THREE.LinearFilter; texture.anisotropy = 4;
   skinMat = new THREE.MeshPhysicalMaterial({ map: texture, roughness: 0.52, normalMap: skinNormal(), normalScale: new THREE.Vector2(0.32, 0.32), sheen: 0.35, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ff9a7a') });

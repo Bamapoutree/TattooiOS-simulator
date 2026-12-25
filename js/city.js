@@ -1,5 +1,5 @@
 // La ville : ciel, immeubles, rue des Corbeaux, mobilier urbain et circulation.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import { M, flat, box, cyl, ball, torus, lathe, tube, plane, group, art, bake, detail, memoMat, GOTH, FONT } from './kit.js';
 import { rng, canvas, noise } from './textures.js';
 import { ogive, skull, candle } from './goth.js';

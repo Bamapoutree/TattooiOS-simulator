@@ -1,5 +1,5 @@
 // Outils, consommables et petit mobilier. Utilisés dans le salon, sur la table de travail et pour les icônes.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import { M, flat, box, cyl, ball, torus, lathe, tube, plane, group, art, memoMat, FONT, detail } from './kit.js';
 import { DESIGNS, drawDesign } from './designs.js';
 import { wrap, normalFrom } from './textures.js';

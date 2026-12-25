@@ -1,6 +1,7 @@
 // Boucle principale : joueur, interactions, journée, passage au tatouage.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import { RoomEnvironment } from '../vendor/RoomEnvironment.js';
+import { LITE } from './device.js';
 import * as World from './world.js';
 import * as C from './clients.js';
 import * as UI from './ui.js';
@@ -18,6 +19,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPrefer
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.05;
 const post = new Post(renderer);
+canvas.addEventListener('webglcontextlost', () => { if ($('boot') || performance.now() < 40000) { try { localStorage.setItem('pe-qualite', Math.min(2, LITE + 1)); } catch { /* stockage indisponible */ } } if (!$('boot')) save(); location.reload(); }); // iPadOS peut couper le rendu en arrière-plan
 const cam = new THREE.PerspectiveCamera(66, 1, 0.05, 90); cam.rotation.order = 'YXZ'; scene.add(cam);
 {
   const pm = new THREE.PMREMGenerator(renderer), env = pm.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -28,7 +30,7 @@ const cam = new THREE.PerspectiveCamera(66, 1, 0.05, 90); cam.rotation.order = '
 const G = { mode: 'title', open: false, session: null, client: null, target: null, carry: null, hold: null, deliveries: [], boxes: [] };
 const me = { x: 0.2, z: 1.9, yaw: 0.35, pitch: -0.06, vx: 0, vz: 0, bob: 0 };
 let vw = 1, vh = 1;
-let ratio = Math.min(devicePixelRatio || 1, 2);
+let ratio = Math.min(devicePixelRatio || 1, [2, 1.5, 1][LITE]);
 function resize() {
   vw = innerWidth; vh = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(vw, vh, false);
   for (const c of [cam, tCam]) { c.aspect = vw / vh; c.updateProjectionMatrix(); }

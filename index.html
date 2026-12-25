@@ -14,7 +14,29 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="css/style.css">
-<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<script>
+/* Avant tout le reste, en JavaScript ancien : qualité selon l'appareil et message clair si le jeu ne démarre pas. */
+(function () {
+  var K = 'pe-vivant', Q = 'pe-qualite', st = null, dead = false, choice = null;
+  try { st = localStorage; dead = !!st.getItem(K); choice = st.getItem(Q); } catch (e) {}
+  var small = navigator.maxTouchPoints > 1 && Math.min(screen.width, screen.height) <= 810, lite = choice === null ? (small ? 1 : 0) : +choice;
+  if (dead) { lite = Math.min(2, lite + 1); try { st.setItem(Q, lite); } catch (e) {} } // la page s'est arrêtée net la dernière fois : mémoire insuffisante
+  window.__lite = lite;
+  function mark(on) { try { on ? st.setItem(K, '1') : st.removeItem(K); } catch (e) {} }
+  mark(document.visibilityState !== 'hidden');
+  addEventListener('pagehide', function () { mark(false); }); addEventListener('pageshow', function () { mark(true); });
+  document.addEventListener('visibilitychange', function () { mark(document.visibilityState !== 'hidden'); });
+  window.__fail = function (why) {
+    var b = document.getElementById('boot'); if (!b) return; mark(false);
+    var v = /Version\/(\d+)/.exec(navigator.userAgent), old = v && +v[1] < 16;
+    b.className = 'ko'; b.textContent = ''; [['b', "Le jeu n'a pas pu démarrer"], ['p', old ? "Cet appareil est trop ancien ou pas à jour. Va dans Réglages, Général, Mise à jour logicielle, puis réessaie." : 'Ferme les autres onglets et applications, puis réessaie.'], ['small', String(why).slice(0, 180) + (v ? ' (Safari ' + v[1] + ')' : '')]].forEach(function (x) { var e = document.createElement(x[0]); e.textContent = x[1]; b.appendChild(e); });
+    var r = document.createElement('button'); r.textContent = 'Réessayer en qualité légère'; r.onclick = function () { try { st.setItem(Q, 2); } catch (e) {} location.reload(); }; b.appendChild(r);
+  };
+  addEventListener('error', function (e) { __fail(e.message || 'Fichier non chargé : ' + ((e.target && (e.target.src || e.target.href)) || '')); }, true);
+  addEventListener('unhandledrejection', function (e) { __fail((e.reason && e.reason.message) || e.reason); });
+  if (!CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) { r = Math.min(+(r && r.length ? r[0] : r) || 0, w / 2, h / 2); this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r); this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath(); };
+})();
+</script>
 </head>
 <body>
 <canvas id="view"></canvas>

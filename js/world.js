@@ -1,5 +1,6 @@
 // Le salon, la rue, les meubles et les stocks visibles.
-import * as THREE from 'three';
+import { LITE } from './device.js';
+import * as THREE from '../vendor/three.module.js';
 import { M, flat, box, cyl, ball, torus, lathe, tube, plane, group, art, bake, memoMat, detail, FONT, GOTH } from './kit.js';
 import * as I from './items.js';
 import { neonHeart, rugMesh } from './icons.js';
@@ -37,9 +38,9 @@ export function buildWorld() {
 
 function lights() {
   W.hemi = new THREE.HemisphereLight('#ffeeda', '#8a6448', 0.55); scene.add(W.hemi);
-  const sun = W.sun = new THREE.DirectionalLight('#ffe2b4', 3); sun.target.position.set(0, 0, 2.5); scene.add(sun, sun.target); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.025; sun.shadow.radius = 3; Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 8, bottom: -9, near: 1, far: 34 });
+  const sun = W.sun = new THREE.DirectionalLight('#ffe2b4', 3); sun.target.position.set(0, 0, 2.5); scene.add(sun, sun.target); sun.castShadow = true; sun.shadow.mapSize.setScalar(LITE ? 1024 : 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.025; sun.shadow.radius = 3; Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 8, bottom: -9, near: 1, far: 34 });
   // éclairage principal du salon : un grand spot doux qui ancre les meubles au sol
-  const k = W.key = new THREE.SpotLight('#ffe2bb', 20, 13, 1.15, 0.95, 0.9); k.position.set(-0.4, 2.98, 0.2); k.target.position.set(-0.9, 0, -0.5); scene.add(k, k.target); k.castShadow = true; k.shadow.mapSize.set(2048, 2048); k.shadow.bias = -0.0006; k.shadow.normalBias = 0.02; k.shadow.radius = 6; k.shadow.camera.near = 0.2;
+  const k = W.key = new THREE.SpotLight('#ffe2bb', 20, 13, 1.15, 0.95, 0.9); k.position.set(-0.4, 2.98, 0.2); k.target.position.set(-0.9, 0, -0.5); scene.add(k, k.target); k.castShadow = true; k.shadow.mapSize.setScalar(LITE ? 1024 : 2048); k.shadow.bias = -0.0006; k.shadow.normalBias = 0.02; k.shadow.radius = 6; k.shadow.camera.near = 0.2;
   W.bulbs = [[-2.7, -1.35, 7], [2.6, 0.9, 5], [-0.2, -6.0, 0], [-0.2, -9.6, 0]].map(([x, z, i]) => { const p = new THREE.PointLight('#ffcf94', i, 7.5, 1.4); p.position.set(x, 2.38, z); scene.add(p); return p; });
   W.moods = [0, 1].map(() => { const p = new THREE.PointLight('#b45cff', 0, 4.2, 1.4); scene.add(p); return p; });
   const v = new THREE.PointLight('#a06cff', 5, 7, 1.3); v.position.set(-3.9, 2.6, 2.0); scene.add(v); const v2 = new THREE.PointLight('#ff5a7a', 2.6, 5, 1.3); v2.position.set(3.6, 2.5, -1.9); scene.add(v2);

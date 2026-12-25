@@ -1,4 +1,5 @@
 // Affichage tête haute et panneaux.
+import { LITE } from './device.js';
 import { S, PRODUCTS, GEAR, ROOMS, WALLS, FLOORS, CHAIRS, SKILLS, MAXRANK, xpNeed, euro, hhmm, spend, save, tier, rent, wages, AD, coursePrice, SUPPLIES, GOODIES, SLOTS, needs, lacks, credit, slotFree, ambiance, flair } from './state.js';
 import { DESIGNS, STYLES, needlesOf, thumb } from './designs.js';
 import { EXIG, TOL, BUDGET, accepts, candidates, hire } from './clients.js';
@@ -141,8 +142,9 @@ export function optionsPanel(quit) {
   const o = [['sound', 'Sons'], ['offset', 'Doigt : aiguille décalée au-dessus'], ['smooth', 'Lissage du tracé'], ['fx', 'Rendu détaillé (ombres de contact, halos)']];
   open(`<h2>Réglages</h2>${o.map(([k, n]) => `<div class="opt"><span>${n}</span><button class="sw ${S.opts[k] ? 'on' : ''}" data-a="sw" data-v="${k}" aria-label="${n}"></button></div>`).join('')}
     <div class="opt"><span>Vitesse de la vue</span><div class="tabs" style="margin:0">${[0.6, 1, 1.6].map((v, i) => `<button data-a="look" data-v="${v}" class="${S.opts.look === v ? 'on' : ''}">${['Lente', 'Normale', 'Rapide'][i]}</button>`).join('')}</div></div>
+    <div class="opt"><span>Qualité d'image (relance le jeu)</span><div class="tabs" style="margin:0">${['Complète', 'Légère', 'Minimale'].map((n, i) => `<button data-a="quality" data-v="${i}" class="${LITE === i ? 'on' : ''}">${n}</button>`).join('')}</div></div>
     <div class="btns"><button class="btn" data-a="close">Continuer</button><button class="btn ghost" data-a="quit">Écran titre</button></div>`,
-  { sw: k => { S.opts[k] = !S.opts[k]; save(); optionsPanel(quit); }, look: v => { S.opts.look = +v; save(); optionsPanel(quit); }, quit: () => { close(); quit(); } });
+  { sw: k => { S.opts[k] = !S.opts[k]; save(); optionsPanel(quit); }, look: v => { S.opts.look = +v; save(); optionsPanel(quit); }, quality: v => { if (+v === LITE) return; save(); try { localStorage.setItem('pe-qualite', v); } catch { /* stockage indisponible */ } location.reload(); }, quit: () => { close(); quit(); } });
 }
 
 export function titlePanel(has, { play, fresh }) {

@@ -1,5 +1,6 @@
 // Rendu final : occlusion ambiante de contact, halo léger des néons, étalonnage chaud et vignettage.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
+import { LITE } from './device.js';
 const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); quad.frustumCulled = false;
 const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const mat = (u, fs) => new THREE.ShaderMaterial({ uniforms: u, vertexShader: VS, fragmentShader: fs, depthTest: false, depthWrite: false, toneMapped: false });
@@ -34,7 +35,7 @@ export class Post {
   size(w, h) {
     if (this.w === w && this.h === h) return; this.w = w; this.h = h; Object.values(this.rt).forEach(t => { t.depthTexture?.dispose(); t.dispose(); });
     const T = (a, b, o = {}) => new THREE.WebGLRenderTarget(Math.max(1, a | 0), Math.max(1, b | 0), { type: THREE.HalfFloatType, depthBuffer: false, ...o }), D = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
-    this.rt = { main: T(w, h, { samples: 4, depthBuffer: true, depthTexture: D }), a: T(w / 2, h / 2, { type: THREE.UnsignedByteType }), b: T(w / 2, h / 2, { type: THREE.UnsignedByteType }), g: T(w / 4, h / 4), h: T(w / 4, h / 4), i: T(w / 8, h / 8), j: T(w / 8, h / 8) };
+    this.rt = { main: T(w, h, { samples: [4, 2, 0][LITE], depthBuffer: true, depthTexture: D }), a: T(w / 2, h / 2, { type: THREE.UnsignedByteType }), b: T(w / 2, h / 2, { type: THREE.UnsignedByteType }), g: T(w / 4, h / 4), h: T(w / 4, h / 4), i: T(w / 8, h / 8), j: T(w / 8, h / 8) };
   }
   pass(m, to) { quad.material = m; this.r.setRenderTarget(to); this.r.render(quad, ortho); }
   render(scene, cam, { radius = 0.42, ao = 1, glow = 0.55, vig = 1 } = {}) {

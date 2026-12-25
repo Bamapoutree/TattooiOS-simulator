@@ -89,6 +89,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #toast{position:absolute;left:50%;bottom:calc(34px + var(--sb));transform:translate(-50%,14px);background:#1b1424ee;color:var(--bone);border:1px solid #7a5f99;border-radius:12px;padding:11px 20px;opacity:0;transition:.2s;pointer-events:none;max-width:86vw;text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 #fade{position:absolute;inset:0;background:#0b0810;opacity:0;pointer-events:none;transition:opacity .28s}#fade.on{opacity:1}
+#boot.ko{align-content:center;gap:16px;padding:32px;text-align:center}#boot.ko p,#boot.ko small{margin:0;font:500 17px/1.45 var(--ui);max-width:460px}#boot.ko small{font-size:13px;opacity:.6}#boot.ko button{font:700 17px var(--ui);padding:14px 22px;border:0;border-radius:14px;background:#8f2140;color:#fff}
 #boot{position:absolute;inset:0;display:grid;place-items:center;background:#120d18;color:var(--bone);font:400 34px/1 "Pirata One",serif}
 
 /* Séance */

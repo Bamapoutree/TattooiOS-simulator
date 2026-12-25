@@ -1,6 +1,6 @@
 // Personnages : pièces sculptées (assets/people.*) assemblées sur un squelette commun.
 // Un « look » est un objet simple, sérialisable : le même look redonne toujours la même personne.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import { drawDesign, DESIGNS, byId } from './designs.js';
 
 const SKINS = ['#f3cdb0', '#eab994', '#d8a27a', '#b87f58', '#8e5a3a', '#6b442c', '#f8dccb', '#f1d3c4'];
